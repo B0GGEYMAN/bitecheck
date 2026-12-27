@@ -114,6 +114,9 @@ cases, with the cases older and newer than the model apart (it may remember the 
 Set `"checked": true` in a case's file after reading it; other cases are skipped. About 30% of projects
 are held out: `--sealed` scores those instead. **The last two methods spend your plan limit.**
 
+Unofficial first results (cases not yet read by a person): BiteCheck found 5 of 6 with one warning each,
+running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
+
 ## Settings
 
 | Variable | Default |
