@@ -153,14 +153,14 @@ def _files(folder: Path) -> list[Path]:
     return sorted(path for path in paths if stat.S_ISREG(path.lstat().st_mode))
 
 
-def _read(file: Path) -> bytes | None:
-    """A file's bytes, or None when it cannot be read or is over MAX_BYTES."""
+def _read(file: Path, limit: int = MAX_BYTES) -> bytes | None:
+    """A file's bytes, or None when it cannot be read or is over `limit`."""
     try:
         with file.open("rb") as handle:
-            data = handle.read(MAX_BYTES + 1)
+            data = handle.read(limit + 1)
     except OSError:
         return None
-    return data if len(data) <= MAX_BYTES else None
+    return data if len(data) <= limit else None
 
 
 def _text(file: Path) -> str | None:
@@ -237,7 +237,7 @@ class _Charge(AgentMiddleware):
         self.budget.add(state["messages"][-1])
 
 
-def _copy(project: Path, into: Path) -> None:
+def _copy(project: Path, into: Path, limit: int = MAX_BYTES) -> None:
     """Copy the project's own files into the new folder `into`. What cannot be read is left out."""
     os.scandir(project).close()  # a project that cannot be listed at all is an error, not an empty one
     for here, folders, names in os.walk(project):  # a folder that cannot be listed is passed over
@@ -246,7 +246,7 @@ def _copy(project: Path, into: Path) -> None:
         (into / below).mkdir()
         folders[:] = [name for name in folders if len(below.parts) < DEPTH and _own(source / name)]
         for name in names:
-            data = _read(source / name) if _own(source / name) else None
+            data = _read(source / name, limit) if _own(source / name) else None
             if data is not None:
                 (into / below / name).write_bytes(data)
 

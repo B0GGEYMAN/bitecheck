@@ -79,7 +79,8 @@ def recipe_for(project: Path, date: str, pandas: str | None = None) -> Recipe:
             found = f"pandas is pinned to {' and '.join(sorted(pins))}" if pins else "no pandas==X pin"
             raise Unbuildable(f"{found} in requirements*.txt or pyproject.toml; pass --pandas X")
         pandas = pins.pop()
-    return Recipe(python, pandas, tuple(dict.fromkeys(requires)), date)
+    path = ("src", ".") if (project / "src").is_dir() else (".",)
+    return Recipe(python, pandas, tuple(dict.fromkeys(requires)), date, path=path)
 
 
 def _declared(project: Path) -> tuple[list[Requirement], str | None]:
