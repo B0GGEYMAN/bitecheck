@@ -4,7 +4,7 @@ import re
 
 from langchain_core.language_models import BaseChatModel
 
-from .llm import Budget
+from .llm import Budget, ModelFailed
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,8 @@ def write_test(model: BaseChatModel, budget: Budget, *, note: str, bug: str, fix
     reply = model.invoke(prompt(note=note, bug=bug, fix=fix, python=python, files=files))
     budget.add(reply)
     reason = reply.response_metadata.get("stop_reason", "end_turn")
+    if reason == "error":
+        raise ModelFailed(f"claude code failed: {reply.text[:500]}")
     if reason not in ("end_turn", "stop_sequence"):  # cut off or declined
         log.warning("no test taken: the model's reply ended with %r", reason)
         return None

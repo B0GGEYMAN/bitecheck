@@ -59,6 +59,11 @@ def python_for(requires_python: str | None, date: str) -> str:
     return "3.7"
 
 
+# the first pandas with wheels for the next Python, and the newest Python before it
+WHEELS = (("0.25.3", "3.7"), ("1.1.4", "3.8"), ("1.3.3", "3.9"), ("1.5.0", "3.10"), ("2.1.1", "3.11"),
+          ("2.2.3", "3.12"), ("2.3.3", "3.13"))
+
+
 def recipe_for(project: Path, date: str, pandas: str | None = None) -> Recipe:
     """What to install to run `project`. Its files are untrusted: only plain requirements are kept."""
     # shortcut: pins and --pandas only; read lock files when a user needs it
@@ -79,6 +84,8 @@ def recipe_for(project: Path, date: str, pandas: str | None = None) -> Recipe:
             found = f"pandas is pinned to {' and '.join(sorted(pins))}" if pins else "no pandas==X pin"
             raise Unbuildable(f"{found} in requirements*.txt or pyproject.toml; pass --pandas X")
         pandas = pins.pop()
+    newest = next((version for below, version in WHEELS if Version(pandas) < Version(below)), python)
+    python = min(python, newest, key=Version)
     path = ("src", ".") if (project / "src").is_dir() else (".",)
     return Recipe(python, pandas, tuple(dict.fromkeys(requires)), date, path=path)
 

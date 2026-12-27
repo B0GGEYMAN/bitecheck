@@ -21,6 +21,10 @@ class OverBudget(Exception):
     pass
 
 
+class ModelFailed(Exception):
+    """The `claude` command gave no answer: not logged in, out of plan limit, and the like."""
+
+
 class Budget:
     """Tokens a scan may spend. The reply that crosses the limit raises OverBudget."""
 

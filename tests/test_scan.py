@@ -1,0 +1,91 @@
+import pytest
+
+from bitecheck import cli, scan
+from bitecheck.envs import Recipe, Unbuildable, recipe_for
+from bitecheck.finder import Suspect
+from bitecheck.llm import Budget, ModelFailed, OverBudget
+from bitecheck.notes import Entry
+from bitecheck.scan import Finding, Report, render
+from bitecheck.verdict import Verdict, _node
+
+SUSPECT = Suspect(111, "a.py", "f", "w", "3.1.0", "wrong sum (GH 111)")
+ENTRIES = [Entry(frozenset({111}), "3.1.0", "wrong sum (GH 111)")]
+RECIPE = Recipe("3.12", "3.0.1", (), "2026-03-24")
+
+
+def finding(status):
+    return Finding(SUSPECT, Verdict(status, "because"), "def test_x():\n    pass\n")
+
+
+def test_report():
+    text = render(Report("3.0.1", [finding("proven"), finding("likely")], entries=819, tokens=1234, stopped=None))
+    assert "pandas 3.0.1: 1 proven, 0 reproduced, 1 likely, 0 unknown" in text
+    assert "def test_x" in text and "fixed in 3.1.0" in text and "819" in text
+    assert "Not confirmed (not warnings)" in text
+    assert "safe" not in text.lower()
+
+
+def test_stopped_scan_says_why():
+    text = render(Report("3.0.1", [], entries=0, tokens=0, stopped="could not build: no wheel\x1b[2J"))
+    assert "could not build" in text and "safe" not in text.lower() and "\x1b" not in text
+
+
+@pytest.fixture
+def parts(tmp_path, monkeypatch):
+    """A scan with the models, Docker and the sandbox stood in for."""
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "link.py").symlink_to("/etc/hostname")
+    monkeypatch.setattr(scan, "image", lambda recipe: "tag")
+    monkeypatch.setattr(scan, "find", lambda *a, **k: [SUSPECT, SUSPECT])
+    monkeypatch.setattr(scan, "prove", lambda *a: Verdict("proven", "because"))
+
+    def run(write):
+        monkeypatch.setattr(scan, "write_test", write)
+        return scan.scan(tmp_path, RECIPE, ENTRIES, finder=None, writer=None, budget=Budget(10))
+
+    return run
+
+
+def raising(error):
+    def write(*a, **k):
+        raise error
+    return write
+
+
+def test_each_suspect_gets_a_verdict(parts):
+    report = parts(lambda *a, **k: "code")
+    assert [f.verdict.status for f in report.findings] == ["proven", "proven"]
+    assert (report.newest, report.stopped) == ("3.1.0", None)
+    assert [f.verdict.reason for f in parts(lambda *a, **k: None).findings] == ["no test written"] * 2
+
+
+def test_the_rest_are_unknown_at_the_token_limit(parts):
+    report = parts(raising(OverBudget("over")))
+    assert [f.verdict.reason for f in report.findings] == ["token limit"] * 2 and report.stopped
+
+
+def test_a_failed_model_or_build_stops_the_scan(parts, monkeypatch):
+    assert parts(raising(ModelFailed("claude code failed: Not logged in"))).stopped.endswith("Not logged in")
+    monkeypatch.setattr(scan, "image", raising(Unbuildable("no wheel")))
+    assert parts(None).stopped == "could not build: no wheel"
+
+
+def test_a_linked_file_is_not_read(tmp_path):
+    (tmp_path / "link.py").symlink_to("/etc/hostname")
+    assert scan._source(tmp_path, "link.py") is None
+
+
+def test_a_failing_test_is_rerun_by_its_node_id():
+    assert _node("test_bitecheck::test_f[1]") == ("test_bitecheck.py::test_f[1]",)
+    assert _node("test_bitecheck.TestA::test_f") == ("test_bitecheck.py::TestA::test_f",)
+    assert _node("::test_bitecheck") == ()
+
+
+@pytest.mark.parametrize("pandas, python", [("1.5.3", "3.11"), ("2.1.1", "3.12"), ("3.0.1", "3.14")])
+def test_python_is_one_that_pandas_has_wheels_for(tmp_path, pandas, python):
+    assert recipe_for(tmp_path, "2026-12-27", pandas).python == python
+
+
+def test_a_project_with_no_pin_is_told_what_to_pass(tmp_path, capsys):
+    assert cli.main(["scan", str(tmp_path)]) == 2
+    assert "--pandas" in capsys.readouterr().err

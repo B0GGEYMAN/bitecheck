@@ -4,7 +4,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from bitecheck.runner import Run
+from bitecheck.envs import Recipe, Unbuildable, fixed_image, image
+from bitecheck.runner import Run, run_tests
 
 FAILING = ("failed", "error")
 _TEST_FILE = "test_bitecheck.py"
@@ -390,6 +391,31 @@ def decide(code: str, project: Path, file: str, function: str,
     if after in FAILING:
         return Verdict("likely", "it fails on the fixed version too")
     return Verdict("likely", f"it is {after} on the fixed version")
+
+
+def prove(project: Path, recipe: Recipe, code: str, fix: str, file: str, function: str = "") -> Verdict:
+    """Run the test on your pandas, alone with coverage, and on the fixed pandas; then `decide`."""
+    yours = image(recipe)
+    buggy = run_tests(project, yours, recipe, test_code=code)
+    test = next((name for name, state in buggy.tests.items() if state in FAILING), None)
+    alone = fixed = None
+    if test:
+        select = _node(test)
+        alone = run_tests(project, yours, recipe, test_code=code, select=select, coverage=True)
+        try:
+            fixed = run_tests(project, fixed_image(recipe, yours, fix), recipe, test_code=code, select=select)
+        except Unbuildable:
+            pass
+    return decide(code, project, file, function, buggy, alone, fixed)
+
+
+def _node(test: str) -> tuple[str, ...]:
+    """What pytest runs to run `test` alone; the whole file when the key does not name one test."""
+    scope, _, name = test.partition("::")
+    parts = scope.split(".")
+    if parts[0] != "test_bitecheck" or not name:
+        return ()
+    return ("::".join(["test_bitecheck.py", *parts[1:], name]),)
 
 
 def _read_python(path: Path) -> str | None:
