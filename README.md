@@ -58,6 +58,21 @@ An entry that is not named is **not** cleared. BiteCheck can miss bugs.
 `pytest tests/test_cases.py` rebuilds and checks them (Docker and internet; several minutes). No model
 is used. `"checked": false` means that no person has read the case yet.
 
+## Scores
+
+`python -m bitecheck.evaluate --method NAME --model-date YYYY-MM-DD` scores one method on the checked
+cases, with the cases older and newer than the model apart (it may remember the older ones).
+
+| Method | What it does | Uses a model |
+|---|---|---|
+| `own_tests` | upgrade pandas and run the project's own tests | no |
+| `mentions` | warn about every release-note entry naming something you call | no |
+| `one_call` | one call, told the right entry and file | yes |
+| `first_version` | a whole scan | yes |
+
+Set `"checked": true` in a case's file after reading it; other cases are skipped. About 30% of projects
+are held out: `--sealed` scores those instead. **The last two methods spend your plan limit.**
+
 ## Settings
 
 | Variable | Default |

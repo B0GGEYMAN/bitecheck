@@ -1,5 +1,6 @@
 """History cases: commits that worked around a pandas bug, each with a test that proves it."""
 import ast
+import hashlib
 import json
 import re
 import subprocess
@@ -24,8 +25,8 @@ class Case:
     own_tests: tuple[str, ...]
     recipe: Recipe
     proof: Path
-    function: str = ""  # the function in the workaround files that the proof is about
     checked: bool = False  # a person has read it
+    function: str = ""  # the function in the workaround files that the proof is about
 
 
 def load(folder: Path) -> list[Case]:
@@ -41,6 +42,11 @@ def load(folder: Path) -> list[Case]:
         data |= {name: tuple(data[name]) for name in ("workaround_files", "own_tests")}
         cases.append(Case(id=path.stem, recipe=recipe, proof=folder / f"{path.stem}_test.py", **data))
     return cases
+
+
+def sealed(repo: str) -> bool:
+    """About 30% of projects, the same ones every time, are held out until the method is settled."""
+    return hashlib.sha256(repo.encode()).digest()[0] < 77
 
 
 def checkout(case: Case, into: Path, *, with_workaround: bool = False) -> Path:

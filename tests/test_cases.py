@@ -4,9 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from bitecheck.cases import changed_lines, check, checkout, load
+from bitecheck.cases import changed_lines, check, checkout, load, sealed
 
 CASES = Path(__file__).resolve().parent.parent / "cases"
+
+
+def test_sealed_split_is_stable():
+    names = [f"org/repo{i}" for i in range(1000)]
+    got = [sealed(name) for name in names]
+    assert got == [sealed(name) for name in names] and 250 < sum(got) < 350
 
 
 def test_week_one_cases_load():

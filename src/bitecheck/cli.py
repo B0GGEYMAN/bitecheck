@@ -19,6 +19,10 @@ from .scan import render, scan
 NO_CREDENTIAL = "no API credential: run `ant auth login` or set ANTHROPIC_API_KEY"
 
 
+def cache_dir() -> Path:
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "bitecheck"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bitecheck", description="Find the known pandas bugs that your code "
                                      "hits, and prove each with a failing test.")
@@ -33,12 +37,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"{args.path} is not a folder")
     logging.basicConfig(format="bitecheck: %(message)s")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that sandboxes are removed on the way out
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "bitecheck"
     try:
         models = {"finder": chat_model("finder"), "writer": chat_model("writer")}
         recipe = recipe_for(args.path, args.date.isoformat(), args.pandas)
         # shortcut: the notes are fetched once; delete the cache folder to see newer releases
-        entries = index(fetch(cache), recipe.pandas)
+        entries = index(fetch(cache_dir()), recipe.pandas)
         report = scan(args.path, recipe, entries, budget=Budget(args.budget), **models)
     except (Unbuildable, OSError, subprocess.CalledProcessError, anthropic.AnthropicError) as error:
         print(f"bitecheck: {error}", file=sys.stderr)
