@@ -16,7 +16,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool, tool
 from packaging.version import Version
 
-from .llm import Budget
+from .llm import Budget, ClaudeCode
 from .notes import Entry
 
 # TASK from experiments/week1/step4.py, ported to this agent's tools.
@@ -198,18 +198,27 @@ def find(model: BaseChatModel, budget: Budget, project: Path, entries: list[Entr
         except (OSError, RecursionError, ValueError) as error:
             raise Unfinished(f"could not copy the project: {error}") from error
         files = {path.relative_to(copy).as_posix() for path in _files(copy)}
-        agent = create_agent(model, tools(root, [] if opened is None else opened),
-                             system_prompt=TASK.format(bug=bug, steps=steps),
-                             middleware=[ModelCallLimitMiddleware(run_limit=steps, exit_behavior="error"),
-                                         _Charge(budget)])
-        try:
-            # A model call is several graph steps, so the graph's own limit is set well above `steps`.
-            state = agent.invoke({"messages": [{"role": "user", "content": "Find the entries this project hits."}]},
-                                 {"recursion_limit": 10 * steps + 10})
-        except ModelCallLimitExceededError:
-            raise Unfinished(f"the finder reached its limit of {steps} replies without an answer") from None
-    last = state["messages"][-1]
+        question, system = "Find the entries this project hits.", TASK.format(bug=bug, steps=steps)
+        limit = f"the finder reached its limit of {steps} replies without an answer"
+        if isinstance(model, ClaudeCode):  # it has its own agent loop and read-only file tools
+            last = model.invoke(question, system=system, cwd=root, turns=steps, opened=opened)
+            budget.add(last)
+        else:
+            agent = create_agent(model, tools(root, [] if opened is None else opened), system_prompt=system,
+                                 middleware=[ModelCallLimitMiddleware(run_limit=steps, exit_behavior="error"),
+                                             _Charge(budget)])
+            try:
+                # A model call is several graph steps, so the graph's own limit is set well above `steps`.
+                state = agent.invoke({"messages": [{"role": "user", "content": question}]},
+                                     {"recursion_limit": 10 * steps + 10})
+            except ModelCallLimitExceededError:
+                raise Unfinished(limit) from None
+            last = state["messages"][-1]
     reason = last.response_metadata.get("stop_reason")
+    if reason == "max_turns":
+        raise Unfinished(limit)
+    if reason == "error":
+        raise Unfinished(f"claude code failed: {last.text[:500]}")
     if reason in ("max_tokens", "model_context_window_exceeded"):  # a draft may be all that got through
         raise Unfinished("the finder's reply was cut off at the token cap")
     if reason == "refusal":

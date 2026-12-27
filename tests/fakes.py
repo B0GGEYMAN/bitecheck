@@ -33,6 +33,7 @@ def point_at(monkeypatch, url):
     for name in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "ANTHROPIC_API_URL", "BITECHECK_EFFORT",
                  "BITECHECK_FINDER_MODEL", "BITECHECK_WRITER_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("BITECHECK_BACKEND", "api")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", url)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-key")
 
