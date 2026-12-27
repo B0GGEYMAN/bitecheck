@@ -1,9 +1,15 @@
 """History cases: commits that worked around a pandas bug, each with a test that proves it."""
+import argparse
 import ast
 import hashlib
 import json
+import logging
+import os
 import re
 import subprocess
+import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,6 +90,62 @@ def changed_lines(repo: Path, sha: str, name: str) -> set[int]:
             and any(start <= line <= end for start, end in spans)}
 
 
+def candidates(limit: int, cache: Path, get=None) -> list[dict]:
+    """Commits that may work around a pandas bug: newest first, one per project, with tests to run."""
+    get = get or _github
+    found, projects = [], set()
+    try:
+        for page in range(1, 11):
+            items = get("search/commits?q=%22pandas-dev%2Fpandas%2Fissues%22&sort=committer-date"
+                        f"&per_page=100&page={page}", cache)["items"]
+            for item in items:
+                repo = item["repository"]["full_name"]
+                if repo in projects or repo.startswith("pandas-dev/") or item["repository"].get("fork"):
+                    continue
+                commit = get(f"repos/{repo}/commits/{item['sha']}", cache)
+                files = [f["filename"] for f in commit.get("files", [])
+                         if f["filename"].endswith(".py") and f.get("status") == "modified"
+                         and not _is_test(f["filename"])]
+                if not files or not commit.get("parents"):
+                    continue
+                tree = get(f"repos/{repo}/git/trees/{commit['parents'][0]['sha']}?recursive=1", cache)["tree"]
+                if not any(entry["path"].endswith(".py") and _is_test(entry["path"]) for entry in tree):
+                    continue
+                issue = re.search(r"pandas-dev/pandas/issues/(\d+)", commit["commit"]["message"])
+                projects.add(repo)
+                found.append({"repo": repo, "sha": item["sha"], "date": commit["commit"]["committer"]["date"][:10],
+                              "issue": int(issue[1]) if issue else None, "workaround_files": files,
+                              "sealed": sealed(repo)})
+                if len(found) == limit:
+                    return found
+            if not items:
+                break
+    except urllib.error.HTTPError as error:
+        if error.code not in (403, 429):
+            raise
+        logging.warning("GitHub's request limit is reached; run again later (answers are cached)")
+    return found
+
+
+def _is_test(path: str) -> bool:
+    return any(part.startswith(("test_", "tests")) or part.endswith("_test.py") or part == "test"
+               for part in path.split("/"))
+
+
+def _github(path: str, cache: Path) -> dict:
+    """One GitHub API answer, kept in `cache`. GITHUB_TOKEN raises the hourly limit; none is needed."""
+    kept = cache / f"{hashlib.sha256(path.encode()).hexdigest()}.json"
+    if not kept.exists():
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "bitecheck"}
+        if token := os.environ.get("GITHUB_TOKEN"):
+            headers["Authorization"] = f"Bearer {token}"
+        request = urllib.request.Request(f"https://api.github.com/{path}", headers=headers)
+        with urllib.request.urlopen(request, timeout=60) as response:
+            cache.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(response.read())
+    return json.loads(kept.read_bytes())
+
+
 def check(case: Case, cache: Path) -> list[str]:
     """What is wrong with a case; empty means it is sound. Needs Docker and the internet."""
     project = checkout(case, cache / case.id)
@@ -102,3 +164,13 @@ def check(case: Case, cache: Path) -> list[str]:
     if set(worked_around.tests.values()) != {"passed"}:
         problems.append(f"it does not pass with the workaround: {worked_around.tests or worked_around.log[-500:]}")
     return problems
+
+
+if __name__ == "__main__":
+    from .cli import cache_dir
+
+    parser = argparse.ArgumentParser(prog="python -m bitecheck.cases", description="List commits that could "
+                                     "become history cases. No model is used.")
+    parser.add_argument("--limit", type=int, default=30)
+    json.dump(candidates(parser.parse_args().limit, cache_dir() / "github"), sys.stdout, indent=1)
+    print()

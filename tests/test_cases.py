@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from bitecheck.cases import changed_lines, check, checkout, load, sealed
+from bitecheck.cases import candidates, changed_lines, check, checkout, load, sealed
 
 CASES = Path(__file__).resolve().parent.parent / "cases"
 
@@ -52,3 +52,22 @@ def test_changed_lines_and_no_write_through_a_link(tmp_path):
 @pytest.mark.parametrize("case", load(CASES), ids=lambda case: case.id)
 def test_case_is_sound(case, tmp_path):
     assert check(case, tmp_path) == []
+
+
+def test_candidates_keep_one_commit_per_project_that_has_tests(tmp_path):
+    def item(repo, sha="s", fork=False):
+        return {"sha": sha, "repository": {"full_name": repo, "fork": fork}}
+
+    def get(path, cache):
+        if path.startswith("search"):
+            return {"items": [item("a/a"), item("a/a", "t"), item("f/f", fork=True), item("b/b")]
+                    if path.endswith("&page=1") else []}
+        if "/git/trees/" in path:
+            names = ["lib.py"] if path.startswith("repos/b/") else ["lib.py", "tests/test_lib.py"]
+            return {"tree": [{"path": name} for name in names]}
+        return {"parents": [{"sha": "p"}], "files": [{"filename": "lib.py", "status": "modified"}],
+                "commit": {"message": "see https://github.com/pandas-dev/pandas/issues/7",
+                           "committer": {"date": "2026-01-02T00:00:00Z"}}}
+
+    [found] = candidates(9, tmp_path, get)
+    assert (found["repo"], found["sha"], found["issue"], found["date"]) == ("a/a", "s", 7, "2026-01-02")

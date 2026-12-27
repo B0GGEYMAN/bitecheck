@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from bitecheck.finder import Unfinished, find
-from bitecheck.llm import Budget, ClaudeCode, chat_model
+from bitecheck.llm import Budget, ClaudeCode, ModelFailed, chat_model
 from bitecheck.notes import Entry
 from bitecheck.writer import write_test
 
@@ -38,7 +38,9 @@ def claude(tmp_path, monkeypatch):
                  "output_tokens": 5}
         done = {"type": "result", "subtype": "success", "is_error": False, "result": result, "usage": usage,
                 "stop_reason": "end_turn"} | fields
-        used = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": n, "input": i}]}}
+        limits = done.pop("limits", None)
+        used = [{"type": "rate_limit_event", "rate_limit_info": limits}] if limits else []
+        used += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": n, "input": i}]}}
                 for n, i in calls]
         (folder / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in [*used, done]))
         return lambda: json.loads((folder / "seen.json").read_text())
@@ -92,3 +94,24 @@ def test_a_backend_that_is_not_one_exits(monkeypatch):
     monkeypatch.setenv("BITECHECK_BACKEND", "other")
     with pytest.raises(SystemExit, match="BITECHECK_BACKEND"):
         chat_model("writer")
+
+
+@pytest.mark.parametrize("info, why", [
+    ({"isUsingOverage": True}, "billed"),
+    ({"unifiedWindows": {"five_hour": {"utilization": 0.1}, "seven_day": {"utilization": 0.93}}},
+     "seven-day limit is 93% used"),
+    ({"status": "rejected", "rateLimitType": "five_hour", "resetsAt": 1798405800},
+     "five-hour limit is used up; it resets 2026-12-27 21:10 UTC"),
+])
+def test_it_pauses_before_the_limit_is_blown(claude, info, why):
+    claude("x", limits=info)
+    with pytest.raises(ModelFailed, match=why):
+        chat_model("writer").invoke("p")
+
+
+def test_a_limit_with_room_left_does_not_pause(claude, monkeypatch):
+    claude("fine", limits={"status": "allowed_warning", "utilization": 0.8, "isUsingOverage": False})
+    assert chat_model("writer").invoke("p").text == "fine"
+    monkeypatch.setenv("BITECHECK_USAGE_LIMIT", "0.75")
+    with pytest.raises(ModelFailed):
+        chat_model("writer").invoke("p")

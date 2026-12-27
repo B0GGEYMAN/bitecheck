@@ -16,11 +16,29 @@ container on your pandas and on the fixed one. Code, not the model, decides what
   - an Anthropic API credential, with `BITECHECK_BACKEND=api`:
     `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
 
-## Use
+## Run it
+
+On macOS or Linux (on Windows use WSL2: the sandbox needs Linux file calls). Start Docker first.
 
 ```bash
-pip install .
+unzip bitecheck-complete.zip && cd bitecheck
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 ```
+
+```bash
+claude
+```
+
+Type `/login` in Claude Code once, with your claude.ai subscription, then leave it. BiteCheck needs a
+recent version (`claude update`).
+
+```bash
+bitecheck scan examples/bands
+```
+
+The example has a real bug (pandas GH 64825). Then scan your own project:
 
 ```bash
 bitecheck scan path/to/project
@@ -30,8 +48,30 @@ Your pandas version is read from a `pandas==X` pin in `requirements*.txt` or `py
 `--pandas X` if there is none. `--budget N` caps the tokens (default 600,000). `--date YYYY-MM-DD`
 installs nothing uploaded after that day. The exit code is 2 when a scan stopped early.
 
-**A scan spends your Claude plan limit** (or, with the API, money). Large projects and old pandas
-versions cost more.
+On an Apple Silicon Mac, old pandas versions may have no package for your chip. If a build fails that
+way, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` and run again (not tried by us).
+
+## Test it
+
+None of these uses any model tokens: the tests stand in for the models.
+
+| Command | Needs | Checks |
+|---|---|---|
+| `pytest -m "not docker and not network"` | nothing | the rules, the readers, the command line |
+| `pytest --ignore=tests/test_cases.py` | Docker, internet | also the sandbox, the image builds and a whole scan |
+| `pytest tests/test_cases.py` | Docker, internet | the six real bugs; several minutes |
+
+## What it costs
+
+`scan` uses your Claude plan limit. It **pauses** when a limit is 90% used
+(`BITECHECK_USAGE_LIMIT=0.8` to stop sooner) and at once if Claude Code reports that extra, billed usage
+would be used. To be sure nothing can ever be billed, keep extra usage turned off in your claude.ai
+settings, and do not set `BITECHECK_BACKEND=api`: that uses an API key and bills every token.
+
+## More history cases
+
+`python -m bitecheck.cases --limit 30` lists commits that could become cases (GitHub only, no model).
+Each needs a `cases/NN.json`, a proof test, a passing `check`, and a person to read it.
 
 ## Reading the report
 
@@ -81,6 +121,7 @@ are held out: `--sealed` scores those instead. **The last two methods spend your
 | `BITECHECK_FINDER_MODEL` | `claude-sonnet-5-6` |
 | `BITECHECK_WRITER_MODEL` | `claude-opus-5-6` (needs 30-day data retention on the account) |
 | `BITECHECK_EFFORT` | `medium` (`low`, `high`, `xhigh`, `max`) |
+| `BITECHECK_USAGE_LIMIT` | `0.9` of any plan limit |
 | `BITECHECK_CA_BUNDLE` | none; a certificate file for Docker builds behind a proxy |
 
 With the `api` backend the test writer asks for a server-side fallback model if a request is refused.

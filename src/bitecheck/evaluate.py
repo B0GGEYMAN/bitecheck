@@ -25,7 +25,7 @@ from .writer import write_test
 METHODS = ("own_tests", "mentions", "one_call", "first_version")
 BUDGET = 600_000  # tokens for one case
 # a scan that stopped for one of these measured nothing; a step or token limit is the method's own miss
-BROKEN = ("claude code failed", "could not build", "could not copy")
+BROKEN = ("paused", "claude code failed", "could not build", "could not copy")
 
 
 @dataclass
