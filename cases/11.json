@@ -1,0 +1,49 @@
+{
+ "repo": "GAA-UAM/scikit-fda",
+ "sha": "c4d8143c",
+ "date": "2021-07-10",
+ "issue": 42430,
+ "bug": "1.3.0",
+ "fix": "1.3.2",
+ "workaround_files": [
+  "skfda/_utils/_utils.py",
+  "skfda/exploratory/stats/_stats.py"
+ ],
+ "own_tests": [
+  "tests",
+  "skfda"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.8",
+  "requires": [
+   "numpy<1.21",
+   "scipy",
+   "scikit-learn<0.25",
+   "matplotlib",
+   "multimethod==1.5",
+   "findiff",
+   "dcor",
+   "rdata",
+   "pytest",
+   "cython",
+   "mpldatacursor",
+   "typing_extensions",
+   "fdasrsf"
+  ],
+  "from_source": [
+   "paramz",
+   "gpy",
+   "fdasrsf"
+  ],
+  "build_requires": [
+   "numpy<1.21",
+   "scipy",
+   "cffi"
+  ],
+  "path": [
+   "."
+  ]
+ }
+}

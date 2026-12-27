@@ -1,0 +1,35 @@
+{
+ "repo": "openmeteo/htimeseries",
+ "sha": "eb7e49d6",
+ "date": "2022-11-27",
+ "issue": 11736,
+ "bug": "0.23.4",
+ "fix": "0.24.0",
+ "workaround_files": [
+  "htimeseries/htimeseries.py"
+ ],
+ "own_tests": [
+  "tests"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.7",
+  "requires": [
+   "numpy<1.20",
+   "iso8601",
+   "textbisect",
+   "tzdata",
+   "backports.zoneinfo",
+   "pytest",
+   "python-dateutil",
+   "pytz"
+  ],
+  "from_source": [
+   "textbisect"
+  ],
+  "path": [
+   "."
+  ]
+ }
+}

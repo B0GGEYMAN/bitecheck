@@ -1,0 +1,70 @@
+{
+ "repo": "Vamshi-Madineni/NVN-BigData2023",
+ "sha": "3a734fbd",
+ "date": "2020-10-20",
+ "issue": 37280,
+ "bug": "1.1.3",
+ "fix": "1.1.4",
+ "workaround_files": [
+  "lib_materialize/datamart_materialize/stata.py"
+ ],
+ "own_tests": [
+  "tests"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.8",
+  "requires": [
+   "numpy<1.20",
+   "scipy<1.6",
+   "scikit-learn>=0.22,<0.24",
+   "prometheus_client",
+   "python-dateutil",
+   "regex",
+   "requests",
+   "xlrd<2",
+   "pyreadstat>=1.0,<2",
+   "PyYAML",
+   "jsonschema>=3,<4",
+   "elasticsearch<8",
+   "tornado",
+   "aio-pika<7",
+   "redis",
+   "sentry-sdk",
+   "prometheus-async",
+   "jinja2",
+   "datamart-geo==0.2",
+   "lazo-index-service==0.5.1",
+   "pytest",
+   "setuptools<60",
+   "wheel",
+   "pip"
+  ],
+  "from_source": [
+   "pyyaml==5.3.1",
+   "lazo-index-service==0.5.1"
+  ],
+  "prepare": [
+   [
+    "python",
+    "-m",
+    "pip",
+    "install",
+    "-q",
+    "--no-deps",
+    "--no-build-isolation",
+    "--target",
+    "../site",
+    "./lib_core",
+    "./lib_profiler",
+    "./lib_materialize",
+    "./lib_augmentation"
+   ]
+  ],
+  "path": [
+   "../site",
+   "."
+  ]
+ }
+}

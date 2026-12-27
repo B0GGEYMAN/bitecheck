@@ -1,10 +1,14 @@
+from pathlib import Path
+
 import pytest
+from fakes import Fake, json_reply, reply
 
 from bitecheck import cli, scan
+from bitecheck.cases import checkout, load
 from bitecheck.envs import Recipe, Unbuildable, recipe_for
 from bitecheck.finder import Suspect
 from bitecheck.llm import Budget, ModelFailed, OverBudget
-from bitecheck.notes import Entry
+from bitecheck.notes import Entry, fetch, index
 from bitecheck.scan import Finding, Report, render
 from bitecheck.verdict import Verdict, _node
 
@@ -89,3 +93,17 @@ def test_python_is_one_that_pandas_has_wheels_for(tmp_path, pandas, python):
 def test_a_project_with_no_pin_is_told_what_to_pass(tmp_path, capsys):
     assert cli.main(["scan", str(tmp_path)]) == 2
     assert "--pandas" in capsys.readouterr().err
+
+
+@pytest.mark.docker
+@pytest.mark.network
+def test_end_to_end(tmp_path):
+    """A whole scan of a real project with its real bug; only the two models are stood in for."""
+    case = next(c for c in load(Path(__file__).resolve().parent.parent / "cases") if c.id == "02")
+    old = checkout(case, tmp_path / "old")
+    entry = next(e for e in index(fetch(tmp_path / "notes"), case.bug, case.fix) if case.issue in e.issues)
+    hit = {"gh": case.issue, "file": case.workaround_files[0], "function": "", "why": "w"}
+    writer = Fake(responses=[reply(f"```python\n{case.proof.read_text()}```")])
+    report = scan.scan(old, case.recipe, [entry], finder=Fake(responses=[json_reply([hit])]),
+                       writer=writer, budget=Budget(10_000))
+    assert [f.verdict.status for f in report.findings] == ["proven"], report

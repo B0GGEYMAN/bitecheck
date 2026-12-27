@@ -44,10 +44,12 @@ def run_tests(project: Path, image: str, recipe: Recipe, *, test_code: str | Non
         source = ",".join([WORK, *installs])
         script += (f"COVERAGE_FILE=/tmp/cov {shlex.join(['python', '-m', 'coverage', 'run', '--rcfile=/dev/null'])} "
                    f"{shlex.join([f'--source={source}', *pytest])}; "
-                   "COVERAGE_FILE=/tmp/cov python -m coverage json --rcfile=/dev/null -q -o /out/cov.json")
+                   "COVERAGE_FILE=/tmp/cov python -m coverage json --rcfile=/dev/null -o /out/cov.json")
     else:
         script += shlex.join(["python", *pytest])
-    env = {"HOME": "/tmp", "PIP_USER": "1", "MPLBACKEND": "Agg", "SETUPTOOLS_SCM_PRETEND_VERSION": "99.0",
+    # the image is read-only, so what `prepare` installs goes to the user site; pip refuses that with --target
+    user = "0" if any("--target" in step for step in recipe.prepare) else "1"
+    env = {"HOME": "/tmp", "PIP_USER": user, "MPLBACKEND": "Agg", "SETUPTOOLS_SCM_PRETEND_VERSION": "99.0",
            "PYTHONPATH": ":".join(paths)} | dict(recipe.env)
     with _scratch() as folder:
         src, out = folder / "src", folder / "out"

@@ -1,0 +1,36 @@
+{
+ "repo": "jurgen-paul/vega-altair.",
+ "sha": "da0de552",
+ "date": "2023-09-30",
+ "issue": 55332,
+ "bug": "2.1.1",
+ "fix": "2.2.2",
+ "workaround_files": [
+  "altair/utils/core.py"
+ ],
+ "own_tests": [
+  "tests"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.11",
+  "requires": [
+   "typing_extensions",
+   "jinja2",
+   "jsonschema",
+   "numpy<2",
+   "toolz",
+   "packaging",
+   "pytest",
+   "vega_datasets",
+   "pyarrow>=11",
+   "ipython",
+   "vl-convert-python",
+   "anywidget"
+  ],
+  "path": [
+   "."
+  ]
+ }
+}

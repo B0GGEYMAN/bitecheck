@@ -1,0 +1,72 @@
+{
+ "repo": "transport-data/tools",
+ "sha": "aea35628",
+ "date": "2026-01-25",
+ "issue": 63876,
+ "bug": "3.0.0",
+ "fix": "3.0.1",
+ "workaround_files": [
+  "transport_data/jrc/__init__.py"
+ ],
+ "own_tests": [
+  "transport_data"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.12",
+  "requires": [
+   "ckanapi",
+   "click",
+   "docutils",
+   "dsss[git-store]>=1.3.0",
+   "Jinja2",
+   "keyring",
+   "openpyxl",
+   "packaging",
+   "platformdirs",
+   "pluggy",
+   "pooch",
+   "prompt-toolkit",
+   "pycountry",
+   "requests",
+   "sdmx1>=2.9",
+   "tqdm",
+   "keyrings.alt",
+   "pytest",
+   "pytest-cov",
+   "pytest-rerunfailures",
+   "pytest-timeout",
+   "pytest-xdist",
+   "responses",
+   "pip",
+   "hatchling",
+   "uv-dynamic-versioning"
+  ],
+  "from_source": [
+   "docopt",
+   "ckanapi"
+  ],
+  "prepare": [
+   [
+    "python",
+    "-m",
+    "pip",
+    "install",
+    "-q",
+    "--no-deps",
+    "--no-build-isolation",
+    "--target",
+    "../site",
+    "."
+   ]
+  ],
+  "path": [
+   ".",
+   "../site"
+  ],
+  "env": {
+   "UV_DYNAMIC_VERSIONING_BYPASS": "99.0"
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "repo": "boschresearch/pylife",
+ "sha": "e4ad206b",
+ "date": "2026-03-24",
+ "issue": 64825,
+ "bug": "3.0.1",
+ "fix": "3.1.0",
+ "workaround_files": [
+  "src/pylife/utils/histogram.py"
+ ],
+ "own_tests": [
+  "tests"
+ ],
+ "function": "",
+ "checked": false,
+ "recipe": {
+  "python": "3.12",
+  "requires": [
+   "numpy",
+   "scipy",
+   "h5py",
+   "pytest",
+   "hypothesis",
+   "xarray",
+   "testbook",
+   "matplotlib",
+   "cython",
+   "setuptools",
+   "setuptools_scm",
+   "pickleshare"
+  ],
+  "prepare": [
+   [
+    "python",
+    "setup.py",
+    "-q",
+    "build_ext",
+    "--inplace"
+   ]
+  ],
+  "path": [
+   "src"
+  ]
+ }
+}

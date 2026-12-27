@@ -52,6 +52,12 @@ An entry that is not named is **not** cleared. BiteCheck can miss bugs.
 - Copy links, or files over 50 MB, into the test run (2 MB for the finder).
 - Refresh the release notes: delete `~/.cache/bitecheck` to fetch newer ones.
 
+## History cases
+
+`cases/` holds six real projects that worked around a pandas bug, each with a test that proves it.
+`pytest tests/test_cases.py` rebuilds and checks them (Docker and internet; several minutes). No model
+is used. `"checked": false` means that no person has read the case yet.
+
 ## Settings
 
 | Variable | Default |
