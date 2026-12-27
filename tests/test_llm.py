@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from bitecheck.llm import Budget, OverBudget, chat_model
-from fakes import Fake, reply
+from fakes import Fake, reply, serve
 
 
 def test_budget():
@@ -44,6 +44,7 @@ ENDPOINT = {
 def endpoint(monkeypatch):
     for name, value in ENDPOINT.items():
         monkeypatch.setenv(name, value)
+    monkeypatch.delenv("BITECHECK_THINKING", raising=False)
     return monkeypatch
 
 
@@ -53,7 +54,6 @@ def test_chat_model_comes_from_the_environment(endpoint, role):
     assert model.model_name == f"some/{role}"
     assert model.openai_api_base == "http://localhost:9/v1"
     assert model.openai_api_key.get_secret_value() == "not-a-key"
-    assert model.max_tokens == 8000
 
 
 @pytest.mark.parametrize("name", ["BITECHECK_WRITER_MODEL", "BITECHECK_BASE_URL", "BITECHECK_API_KEY"])
@@ -71,3 +71,37 @@ def test_fake_gives_a_new_message_each_call():
     # An agent replaces a message whose id it has seen, so a repeated answer must not repeat its id.
     fake = Fake(responses=[reply("a")])
     assert fake.invoke("x").id != fake.invoke("x").id
+
+
+def sent(endpoint, model):
+    """The headers and body of the one request chat_model makes for a call."""
+    endpoint.setenv("BITECHECK_WRITER_MODEL", model)
+    with serve() as (url, requests):
+        endpoint.setenv("BITECHECK_BASE_URL", url)
+        chat_model("writer").invoke("hi")
+    [request] = requests
+    return request
+
+
+NO_THINKING = {"enable_thinking": False}
+
+
+@pytest.mark.parametrize("model, thinking, cap, template_kwargs", [
+    ("Qwen/Qwen3.5-27B", None, 8000, NO_THINKING),
+    ("some/QWEN-3", "0", 8000, NO_THINKING),
+    ("Qwen/Qwen3.5-27B", "1", 32000, None),
+    ("some/writer", None, 8000, None),
+    ("some/writer", "1", 32000, None),
+])
+def test_the_request_caps_the_reply_and_sets_thinking(endpoint, model, thinking, cap, template_kwargs):
+    if thinking:
+        endpoint.setenv("BITECHECK_THINKING", thinking)
+    _, body = sent(endpoint, model)
+    assert body["max_tokens"] == cap
+    assert "max_completion_tokens" not in body
+    assert body.get("chat_template_kwargs") == template_kwargs
+
+
+def test_a_request_gives_up_after_600_seconds(endpoint):
+    headers, _ = sent(endpoint, "some/writer")
+    assert float(headers["x-stainless-read-timeout"]) == 600

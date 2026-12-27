@@ -28,10 +28,17 @@ class Budget:
 
 def chat_model(role: str) -> BaseChatModel:
     """The model for "finder" or "writer", at the endpoint the environment names."""
-    return ChatOpenAI(model=_required(f"BITECHECK_{role.upper()}_MODEL"),
+    model = _required(f"BITECHECK_{role.upper()}_MODEL")
+    thinking = os.environ.get("BITECHECK_THINKING") == "1"
+    # The cap goes as max_tokens: the Hugging Face router does not list max_completion_tokens.
+    body = {"max_tokens": 32000 if thinking else 8000}
+    if "qwen" in model.lower() and not thinking:  # Qwen thinks by default; other servers reject the field
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    return ChatOpenAI(model=model,
                       base_url=_required("BITECHECK_BASE_URL"),
                       api_key=_required("BITECHECK_API_KEY"),
-                      max_completion_tokens=8000)
+                      timeout=600,
+                      extra_body=body)
 
 
 def _required(name: str) -> str:
