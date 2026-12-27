@@ -1,0 +1,72 @@
+# BiteCheck
+
+BiteCheck finds the known pandas bugs that your own code hits, and proves each with a failing test.
+
+It reads the release notes of every pandas release after yours, has a model pick the entries your code
+runs into, has a second model write a test for each, and runs that test in a locked-down Docker
+container on your pandas and on the fixed one. Code, not the model, decides what the result means.
+
+## Requirements
+
+- Python 3.12 or newer
+- Docker, with its daemon running
+- git
+- One of:
+  - Claude Code, logged in (the default; no API key)
+  - an Anthropic API credential, with `BITECHECK_BACKEND=api`:
+    `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+
+## Use
+
+```bash
+pip install .
+```
+
+```bash
+bitecheck scan path/to/project
+```
+
+Your pandas version is read from a `pandas==X` pin in `requirements*.txt` or `pyproject.toml`; pass
+`--pandas X` if there is none. `--budget N` caps the tokens (default 600,000). `--date YYYY-MM-DD`
+installs nothing uploaded after that day. The exit code is 2 when a scan stopped early.
+
+**A scan spends your Claude plan limit** (or, with the API, money). Large projects and old pandas
+versions cost more.
+
+## Reading the report
+
+| Status | Meaning | Warning? |
+|---|---|---|
+| `proven` | The test runs your code, fails on your pandas and passes on the fixed one | yes |
+| `reproduced` | It fails on your pandas; it could not be run on the fixed one | yes |
+| `likely` | A suspicion the run did not confirm | no |
+| `unknown` | The test did not run, or gave no usable result | no |
+
+An entry that is not named is **not** cleared. BiteCheck can miss bugs.
+
+## What it does not do
+
+- Libraries other than pandas.
+- Build your project: C extensions and other build steps are not run.
+- Read lock files. Only plain requirements from `requirements*.txt` and `pyproject.toml` are installed.
+- Copy links, or files over 50 MB, into the test run (2 MB for the finder).
+- Refresh the release notes: delete `~/.cache/bitecheck` to fetch newer ones.
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `BITECHECK_BACKEND` | `claude-code` (or `api`) |
+| `BITECHECK_FINDER_MODEL` | `claude-sonnet-5-6` |
+| `BITECHECK_WRITER_MODEL` | `claude-opus-5-6` (needs 30-day data retention on the account) |
+| `BITECHECK_EFFORT` | `medium` (`low`, `high`, `xhigh`, `max`) |
+| `BITECHECK_CA_BUNDLE` | none; a certificate file for Docker builds behind a proxy |
+
+With the `api` backend the test writer asks for a server-side fallback model if a request is refused.
+
+## Safety
+
+Tests run with no network, no secrets, a non-root user, and limits on time, memory and disk. The finder
+reads a copy of the project without `.env` files, keys and the like, and every file it opens is printed.
+Your code and these entries are sent to the model, as with any Claude request. Docker is not a perfect
+wall: do not scan a project you believe is hostile on a machine you care about.
