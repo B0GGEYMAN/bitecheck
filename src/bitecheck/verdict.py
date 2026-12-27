@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from bitecheck.runner import Run
 
 FAILING = ("failed", "error")
+_TEST_FILE = "test_bitecheck.py"
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _LIBRARIES = {"pandas", "numpy", "pyarrow"}
 
@@ -18,6 +19,10 @@ _FAKING_NAMES = {"MonkeyPatch", "SimpleNamespace", "ModuleType", "make_dataclass
                  "delattr", "__setattr__", "__delattr__", "__dict__", "__builtins__"}
 _FAKING_CALLS = {"globals", "vars", "exec", "eval"}  # bare calls only: df.eval is ordinary pandas
 _FAKE_FIXTURES = ("mock", "fake", "stub", "monkeypatch")
+# The test shares a process with the runner that writes the reports: with these it could forge them.
+_RUNNER_MODULES = {"coverage", "atexit"}
+_RUNNER_NAMES = {"settrace", "setprofile", "_getframe", "currentframe", "_exit"}
+_RUNNER_FILES = ("/out/", "junit.xml", "cov.json")
 # What a test may tidy on a result before comparing it.
 _PANDAS_METADATA = {"columns", "index", "name", "names", "attrs", "freq"}
 
@@ -31,6 +36,8 @@ _FRAME = re.compile(r"^(<frozen [^>\n]+>|\S+\.(?:py|pyx|pxi|pxd)):\d+:(?: in \S+
 _MISSING_API = ("AttributeError", "TypeError", "ImportError", "ModuleNotFoundError", "OptionError")
 # A frequency alias newer than your pandas ("ME", "h") is missing API too, though it raises ValueError.
 _UNKNOWN_FREQUENCY = re.compile(r"^E\s+ValueError: Invalid frequency\b", re.MULTILINE)
+# What pandas says it will not take; a chained error can name a part first ("ME", then "2ME").
+_REJECTED = re.compile(r"^E\s.*?(?:Invalid frequency: ([^\s,]+)|unexpected keyword argument '(\w+)')", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -43,7 +50,8 @@ def stand_ins(code: str) -> list[str]:
     """Ways the test replaces something real with something of its own."""
     nodes = list(ast.walk(ast.parse(code)))
     imports = _imports(nodes)
-    found = [*_faking_imports(imports), *_faking_uses(nodes, imports), *_patches(nodes, imports)]
+    found = [*_faking_imports(imports), *_faking_uses(nodes, imports), *_outside_fixtures(nodes),
+             *_patches(nodes, imports)]
     return list(dict.fromkeys(found))
 
 
@@ -60,8 +68,8 @@ def _imports(nodes: list[ast.AST]) -> list[tuple[str, str]]:
 
 def _faking_imports(imports: list[tuple[str, str]]) -> list[str]:
     return [f"imports {path}" for _, path in imports
-            if "mock" in path.lower() or path.split(".")[0] in _FAKING_LIBRARIES
-            or path.split(".")[-1] in _FAKING_NAMES or path == "sys.modules"]
+            if "mock" in path.lower() or path.split(".")[0] in _FAKING_LIBRARIES | _RUNNER_MODULES
+            or path.split(".")[-1] in _FAKING_NAMES | _RUNNER_NAMES or path == "sys.modules"]
 
 
 def _name_of(node: ast.AST) -> str:
@@ -84,16 +92,15 @@ def _faking_uses(nodes: list[ast.AST], imports: list[tuple[str, str]]) -> list[s
     for node in nodes:
         if isinstance(node, ast.ClassDef):
             found.append(f"class {node.name}")
-        elif isinstance(node, ast.arg) and any(hint in node.arg.lower() for hint in _FAKE_FIXTURES):
-            found.append(node.arg)
-        elif _name_of(node) in _FAKING_NAMES:
+        elif _name_of(node) in _FAKING_NAMES | _RUNNER_NAMES:
             found.append(_name_of(node))
         elif isinstance(node, ast.Attribute) and node.attr == "mock":
             found.append("mock")
         elif isinstance(node, ast.Attribute) and node.attr == "modules" and _root(node) in sys_names:
             found.append("sys.modules")
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if node.value in ("monkeypatch", "mocker") or "unittest.mock" in node.value:
+            if (node.value in ("monkeypatch", "mocker") or "unittest.mock" in node.value
+                    or node.value == "/out" or any(name in node.value for name in _RUNNER_FILES)):
                 found.append(node.value)
         elif isinstance(node, ast.Call) and _is_faking_call(node):
             found.append(f"{_name_of(node.func)}()")
@@ -105,10 +112,49 @@ def _is_faking_call(call: ast.Call) -> bool:
         return True
     if isinstance(call.func, ast.Name) and call.func.id == "type":
         return len(call.args) == 3  # builds a class
+    if _name_of(call.func) in ("import_module", "__import__", "importorskip"):
+        return any(isinstance(a, ast.Constant) and a.value in _RUNNER_MODULES for a in call.args[:1])
     if _name_of(call.func) in ("set_option", "option_context"):
         keys = call.args[0::2]
         return not all(isinstance(k, ast.Constant) and str(k.value).startswith("display.") for k in keys)
     return False
+
+
+def _outside_fixtures(nodes: list[ast.AST]) -> list[str]:
+    """Fake-sounding fixtures that a test or fixture asks for and this file does not provide."""
+    functions = [n for n in nodes if isinstance(n, _FUNCTIONS)]
+    fixtures = {f: name for f in functions if (name := _fixture_name(f))}
+    provided = set(fixtures.values()) | _parametrized(nodes)
+    asked = [a.arg for f in functions if f in fixtures or f.name.startswith("test")  # as pytest collects
+             for a in (*f.args.posonlyargs, *f.args.args, *f.args.kwonlyargs)]
+    return [name for name in asked
+            if name not in provided and any(hint in name.lower() for hint in _FAKE_FIXTURES)]
+
+
+def _fixture_name(function: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    """The name the function provides as a pytest fixture, or "" if it is none."""
+    for decorator in function.decorator_list:
+        call = decorator if isinstance(decorator, ast.Call) else None
+        if _name_of(call.func if call else decorator) != "fixture":
+            continue
+        renamed = [k.value.value for k in (call.keywords if call else [])
+                   if k.arg == "name" and isinstance(k.value, ast.Constant)]
+        return str(renamed[0]) if renamed else function.name
+    return ""
+
+
+def _parametrized(nodes: list[ast.AST]) -> set[str]:
+    """Arguments the file fills with `parametrize`; `indirect` ones still come from a fixture."""
+    names: set[str] = set()
+    for node in nodes:
+        if not (isinstance(node, ast.Call) and _name_of(node.func) == "parametrize" and node.args):
+            continue
+        if any(k.arg == "indirect" for k in node.keywords):
+            continue
+        for part in getattr(node.args[0], "elts", [node.args[0]]):
+            if isinstance(part, ast.Constant):
+                names |= {name.strip() for name in str(part.value).split(",")}
+    return names
 
 
 def _patches(nodes: list[ast.AST], imports: list[tuple[str, str]]) -> list[str]:
@@ -178,11 +224,9 @@ def reads_version(code: str) -> bool:
 def counting_lines(source: str, function: str = "") -> set[int]:
     """Lines whose running means the project's own code ran, not just its import."""
     tree = ast.parse(source)
-    defs = [n for n in ast.walk(tree) if isinstance(n, _FUNCTIONS)]
-    name = _bare_name(function)
-    chosen = [d for d in defs if d.name == name]
+    chosen = _functions_named(tree, function)
     lines: set[int] = set()
-    for d in chosen or defs:
+    for d in chosen or [n for n in ast.walk(tree) if isinstance(n, _FUNCTIONS)]:
         first = d.body[0]
         docstring = isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
         for statement in d.body[1:] if docstring else d.body:
@@ -191,6 +235,11 @@ def counting_lines(source: str, function: str = "") -> set[int]:
     if not chosen:
         lines |= _module_pandas_lines(tree)
     return lines
+
+
+def _functions_named(tree: ast.Module, function: str) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    name = _bare_name(function)
+    return [n for n in ast.walk(tree) if isinstance(n, _FUNCTIONS) and n.name == name]
 
 
 def _bare_name(function: str) -> str:
@@ -220,17 +269,75 @@ def _module_pandas_lines(tree: ast.Module) -> set[int]:
     return lines
 
 
+def _reads_your_module(code: str, file: str, source: str) -> bool:
+    """Does the test use something your file defines, and not only import it?"""
+    parts = PurePosixPath(file).with_suffix("").parts
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    # every dotted name by which the file, or a package above it, could be imported
+    modules = {".".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 1, len(parts) + 1)}
+    defined = _defined_names(ast.parse(source), set(parts))
+    nodes = list(ast.walk(ast.parse(code)))
+    loaded = {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    handles: set[str] = set()  # names in the test that stand for your module or its package
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            handles |= {a.asname or a.name.split(".")[0] for a in node.names if a.name in modules}
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                bound = a.asname or a.name
+                if f"{node.module}.{a.name}" in modules:
+                    handles.add(bound)
+                elif node.module in modules and (
+                        a.name in defined and bound in loaded or a.name == "*" and defined & loaded):
+                    return True
+    return any(isinstance(n, ast.Attribute) and n.attr in defined and _root(n) in handles for n in nodes)
+
+
+def _defined_names(tree: ast.Module, package: set[str]) -> set[str]:
+    """What a test can read from a module: its functions, classes, variables and re-exports."""
+    names: set[str] = set()
+    pending: list[ast.AST] = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (*_FUNCTIONS, ast.ClassDef)):
+            names.add(node.name)
+            continue
+        if isinstance(node, ast.ImportFrom) and (node.level or (node.module or "").split(".")[0] in package):
+            names |= {a.asname or a.name for a in node.names}
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.add(node.id)
+        pending += ast.iter_child_nodes(node)
+    return names
+
+
 def new_api_failure(traceback: str) -> bool:
     """The test failed only because this version lacks something the test itself uses."""
-    frames = _FRAME.findall(traceback)
-    # Compiled (.pyx) and frozen frames never count as yours.
-    outside = [path for path, _ in frames if path.endswith(".py") and not _library(path)]
-    if not outside or PurePosixPath(outside[-1]).name != "test_bitecheck.py":
+    if _last_own_file(traceback) != _TEST_FILE:
         return False
-    error = frames[-1][1]
+    error = _FRAME.findall(traceback)[-1][1]
     if error == "ValueError":
         return bool(_UNKNOWN_FREQUENCY.search(traceback))
     return error in _MISSING_API
+
+
+def _last_own_file(traceback: str) -> str:
+    """The file of the last frame that is not a library's, compiled or frozen; "" if there is none."""
+    own = [path for path, _ in _FRAME.findall(traceback) if path.endswith(".py") and not _library(path)]
+    return PurePosixPath(own[-1]).name if own else ""
+
+
+def _only_the_test_wrote_it(traceback: str, code: str, source: str) -> bool:
+    """pandas rejected a frequency or keyword that the test spells out and your file never does."""
+    rejected = {frequency or keyword for frequency, keyword in _REJECTED.findall(traceback)}
+    return bool((rejected & _spelled(code)) - _spelled(source))
+
+
+def _spelled(code: str) -> set[str]:
+    """Every string literal, keyword name and parameter name."""
+    nodes = list(ast.walk(ast.parse(code)))
+    words = {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return words | {n.arg for n in nodes if isinstance(n, (ast.keyword, ast.arg)) and n.arg}
 
 
 def _library(path: str) -> bool:
@@ -255,14 +362,26 @@ def decide(code: str, project: Path, file: str, function: str,
     test = next((name for name, state in buggy.tests.items() if state in FAILING), None)
     if test is None:
         return Verdict("likely", "no failing test")
+    # "::name" is pytest's entry for a module it could not import
+    if test.startswith("::") and _last_own_file(buggy.failures.get(test, "")) in ("", _TEST_FILE):
+        return Verdict("unknown", "the test did not run")
     if alone is None or alone.tests.get(test) not in FAILING:
         return Verdict("unknown", "it fails only sometimes")
-    if not _runs_your_code(project, file, function, alone):
+    ran = alone.executed.get(file, set())
+    source = _read_python(project / file) if ran else None  # only a file that coverage saw is opened
+    if source is None or not ran & counting_lines(source, function):
         return Verdict("likely", "it does not run your code")
-    if new_api_failure(alone.failures.get(test, "")):
+    # with the whole-file rule, lines that run at import count, so importing must not be enough
+    if not _functions_named(ast.parse(source), function) and not _reads_your_module(code, file, source):
+        return Verdict("likely", "the test only imports your code")
+    trace = alone.failures.get(test, "")
+    if new_api_failure(trace) or _only_the_test_wrote_it(trace, code, source):
         return Verdict("likely", "your version lacks what it uses")
     if found := stand_ins(code):
         return Verdict("likely", f"stand-ins: {', '.join(found)}")
+    # the fixed run names its tests differently when the buggy one could not import: any failure there counts
+    if test.startswith("::") and fixed and any(state in FAILING for state in fixed.tests.values()):
+        return Verdict("likely", "it fails on the fixed version too")
     if fixed is None or test not in fixed.tests:
         return Verdict("reproduced", "no run on a fixed version")
     after = fixed.tests[test]
@@ -273,12 +392,11 @@ def decide(code: str, project: Path, file: str, function: str,
     return Verdict("likely", f"it is {after} on the fixed version")
 
 
-def _runs_your_code(project: Path, file: str, function: str, alone: Run) -> bool:
-    ran = alone.executed.get(file)
-    if not ran:
-        return False
+def _read_python(path: Path) -> str | None:
+    """The file's text, or None if it cannot be read as Python."""
     try:
-        lines = counting_lines((project / file).read_text(encoding="utf-8", errors="replace"), function)
+        source = path.read_text(encoding="utf-8-sig", errors="replace")  # -sig drops a byte-order mark
+        ast.parse(source)
     except (OSError, SyntaxError, ValueError):
-        return False
-    return bool(ran & lines)
+        return None
+    return source

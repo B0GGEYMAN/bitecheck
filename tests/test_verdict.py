@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from bitecheck.runner import Run
@@ -387,3 +389,222 @@ def test_another_function_running_does_not_count_for_a_name_written_as_a_call(pr
 @pytest.mark.parametrize("function", ["gone()", "`Loader.gone`", "``", "<module>"])
 def test_a_name_that_is_no_function_in_the_file_keeps_the_whole_file_rule(function):
     assert counting_lines(PROJECT, function) == {4, 7}
+
+
+# --- review fixes ---
+
+LACKS = ("likely", "your version lacks what it uses")
+PROVEN = ("proven", "fails here, passes on the fixed version")
+SITE_PACKAGES = "../venv/lib/python3.12/site-packages/pandas"
+
+
+def blamed(project, source, code, trace=FAIL, function="", file="proj.py", executed=(1, 3, 4, 5)):
+    """decide() on a test that fails here and passes on the fix, for a project file holding `source`."""
+    (project / file).parent.mkdir(parents=True, exist_ok=True)
+    (project / file).write_text(source)
+    bad = Run({KEY: "failed"}, {KEY: trace}, {file: set(executed)}, "")
+    return outcome(decide(code, project, file, function, bad, bad, ran("passed")))
+
+
+# 1. the test hands your code something your pandas lacks, so your frame is the last one
+
+def monthly(default="MS"):
+    return f'import pandas as pd\n\n\ndef monthly(s, freq="{default}"):\n    return s.resample(freq).sum()\n'
+
+
+def bad_frequency(alias):
+    """As pandas 2.1.4 prints it; for "2ME" the inner error names "ME" and the last one "2ME"."""
+    return ("E   KeyError: 'ME'\n\noffsets.pyx:4447: KeyError\n\nE   ValueError: Invalid frequency: ME\n\n"
+            "offsets.pyx:4453: ValueError\n"
+            "test_bitecheck.py:8: \n_ _ _\nproj.py:5: in monthly\n    return s.resample(freq).sum()\n"
+            f"{SITE_PACKAGES}/core/generic.py:9439: in resample\n"
+            f"offsets.pyx:4460: in to_offset\nE   ValueError: Invalid frequency: {alias}\n\n"
+            "offsets.pyx:4557: ValueError")
+
+
+def calls(arguments):
+    return f"import proj\ndef test_x():\n    assert proj.monthly(S{arguments}).sum() == 1\n"
+
+
+@pytest.mark.parametrize("arguments, alias", [(", freq='ME'", "ME"), (", 'ME'", "ME"), (", freq='2ME'", "2ME")])
+def test_a_frequency_only_the_test_passes_is_not_your_bug(project, arguments, alias):
+    assert blamed(project, monthly(), calls(arguments), bad_frequency(alias), "monthly") == LACKS
+
+
+def test_a_frequency_inside_a_longer_word_does_not_count_as_yours(project):
+    source = monthly() + 'NAME = "MEAN"\n'
+    assert blamed(project, source, calls(", freq='ME'"), bad_frequency("ME"), "monthly") == LACKS
+
+
+@pytest.mark.parametrize("arguments", ["", ", freq='ME'"])
+def test_a_frequency_your_file_uses_is_your_bug(project, arguments):
+    assert blamed(project, monthly("ME"), calls(arguments), bad_frequency("ME"), "monthly") == PROVEN
+
+
+ORDERED = 'import pandas as pd\n\n\ndef ordered(df, **options):\n    return df.sort_values("a", **options)\n'
+BAD_KEYWORD = ("test_bitecheck.py:7: \n_ _ _\n"
+               "E       TypeError: DataFrame.sort_values() got an unexpected keyword argument 'bogus'\n\n"
+               "proj.py:5: TypeError")
+
+
+@pytest.mark.parametrize("arguments", ["bogus=1", "**{'bogus': 1}"])
+def test_a_keyword_only_the_test_passes_is_not_your_bug(project, arguments):
+    code = f"import proj\ndef test_x():\n    assert proj.ordered(DF, {arguments})\n"
+    assert blamed(project, ORDERED, code, BAD_KEYWORD, "ordered") == LACKS
+
+
+@pytest.mark.parametrize("arguments", ["", ", bogus=1"])
+def test_a_keyword_your_file_passes_is_your_bug(project, arguments):
+    source = 'import pandas as pd\n\n\ndef ordered(df, **kw):\n    return df.sort_values("a", bogus=1)\n'
+    code = f"import proj\ndef test_x():\n    assert proj.ordered(DF{arguments})\n"
+    assert blamed(project, source, code, BAD_KEYWORD, "ordered") == PROVEN
+
+
+# 2. collection errors, as pytest 9 reports them
+
+COLLECT = "::test_bitecheck"
+
+
+def collection_error(body):
+    return ("ImportError while importing test module '/tmp/work/test_bitecheck.py'.\n"
+            "Hint: make sure your test modules/packages have valid Python names.\nTraceback:\n"
+            "/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n"
+            "    return _bootstrap._gcd_import(name[level:], package, level)\n" + body)
+
+
+def not_collected(trace):
+    return Run({COLLECT: "error"}, {COLLECT: trace}, {"proj.py": {1, 3}}, "")
+
+
+@pytest.mark.parametrize("error", [
+    "test_bitecheck.py:1: in <module>\n    from pandas import Nothing\n"
+    "E   ImportError: cannot import name 'Nothing' from 'pandas'",
+    "test_bitecheck.py:1: in <module>\n    import nothing\nE   ModuleNotFoundError: No module named 'nothing'",
+])
+@pytest.mark.parametrize("fixed", ["passed", None])
+def test_a_test_that_cannot_be_imported_did_not_run(project, error, fixed):
+    bad = not_collected(collection_error(error))
+    for again in (bad, Run({}, {}, {}, "")):
+        found = verdict(project, bad, alone=again, fixed=fixed, function="")
+        assert outcome(found) == ("unknown", "the test did not run")
+
+
+@pytest.mark.parametrize("fixed, expected", [("passed", "reproduced"), ("failed", "likely"), ("error", "likely")])
+def test_your_code_failing_at_import_is_kept(project, fixed, expected):
+    (project / "proj.py").write_text('import pandas as pd\n\nTABLE = pd.DataFrame({"a": [1]}).case_when([])\n')
+    bad = not_collected("test_bitecheck.py:1: in <module>\n    import proj\n"
+                        "proj.py:3: in <module>\n    TABLE = pd.DataFrame()\n"
+                        f"{SITE_PACKAGES}/core/generic.py:6204: in __getattr__\n"
+                        "E   AttributeError: 'DataFrame' object has no attribute 'case_when'")
+    code = "import proj\ndef test_x():\n    assert proj.TABLE is not None\n"
+    assert verdict(project, bad, code=code, function="", fixed=fixed).status == expected
+
+
+# 3. byte-order mark
+
+def test_a_project_file_with_a_byte_order_mark_is_read(project):
+    (project / "proj.py").write_bytes(b"\xef\xbb\xbf" + PROJECT.encode())
+    assert status(project) == "proven"
+
+
+# 4. parameter names
+
+@pytest.mark.parametrize("code", [
+    "@pytest.fixture\ndef stubs_df():\n    return 1\ndef test_y(stubs_df):\n    pass\n",
+    "@fixture()\ndef df_fake():\n    return 1\ndef test_y(df_fake):\n    pass\n",
+    "@pytest.fixture(name='stub_rows')\ndef rows():\n    return 1\ndef test_y(stub_rows):\n    pass\n",
+    "@pytest.mark.parametrize('stub_rows', [1])\ndef test_y(stub_rows):\n    pass\n",
+    "@pytest.mark.parametrize('df_fake, want', [(1, 2)])\ndef test_y(df_fake, want):\n    pass\n",
+    "@pytest.mark.parametrize(['stubs_df'], [(1,)])\ndef test_y(stubs_df):\n    pass\n",
+    "def build(df_fake):\n    return df_fake\n",
+    "ordered = sorted([1], key=lambda stub: stub)\n",
+])
+def test_ordinary_parameter_names_are_not_stand_ins(code):
+    assert stand_ins("import pytest\nfrom pytest import fixture\n" + code) == []
+
+
+@pytest.mark.parametrize("code, name", [
+    ("def test_y(mock_client):\n    pass\n", "mock_client"),
+    ("def test_y(class_mocker):\n    pass\n", "class_mocker"),
+    ("def test_y(monkeypatch):\n    pass\n", "monkeypatch"),
+    ("@pytest.fixture\ndef data(mock_client):\n    return 1\n", "mock_client"),
+    ("@pytest.mark.parametrize('mock_db', ['a'], indirect=True)\ndef test_y(mock_db):\n    pass\n", "mock_db"),
+])
+def test_a_fake_fixture_from_outside_the_file_is_a_stand_in(code, name):
+    assert stand_ins("import pytest\n" + code) == [name]
+
+
+# 5. with the whole-file rule, import-time lines run without the test using anything
+
+SCRIPT = ('import pandas as pd\nfrom pathlib import Path\nTABLE = pd.DataFrame({"a": [1]})\n\n'
+          'def total(df):\n    return df.sum()\n')
+
+
+@pytest.mark.parametrize("function", ["", "gone"])
+@pytest.mark.parametrize("code", [
+    "import pandas as pd\nimport proj\ndef test_x():\n    assert pd.Series([1]).sum() == 2\n",
+    "import pandas as pd\nfrom proj import TABLE\ndef test_x():\n    assert pd.Series([1]).sum() == 2\n",
+    "import proj\ndef test_x():\n    assert proj.__name__ == 'x'\n",
+    "import proj\ndef test_x():\n    assert proj.pd.Series([1]).sum() == 2\n",
+    "import helpers\ndef test_x():\n    assert helpers.TABLE is None\n",
+    "import proj\nfrom pathlib import Path\ndef test_x():\n    assert Path('a').exists()\n",
+])
+def test_importing_your_code_is_not_using_it(project, code, function):
+    found = blamed(project, SCRIPT, code, function=function, executed=(1, 2, 3, 5))
+    assert found == ("likely", "the test only imports your code")
+
+
+@pytest.mark.parametrize("file, code", [
+    ("proj.py", "import proj\ndef test_x():\n    assert proj.TABLE is None\n"),
+    ("proj.py", "from proj import TABLE\ndef test_x():\n    assert TABLE is None\n"),
+    ("proj.py", "from proj import TABLE as t\ndef test_x():\n    assert t is None\n"),
+    ("proj.py", "from proj import *\ndef test_x():\n    assert total(1)\n"),
+    ("proj.py", "import proj as p\ndef test_x():\n    assert p.total(1)\n"),
+    ("pkg/mod.py", "from pkg import mod\ndef test_x():\n    assert mod.total(1)\n"),
+    ("pkg/mod.py", "import pkg.mod\ndef test_x():\n    assert pkg.mod.total(1)\n"),
+    ("src/pkg/mod.py", "from pkg.mod import total\ndef test_x():\n    assert total(1)\n"),
+    ("pkg/mod.py", "from pkg import total\ndef test_x():\n    assert total(1)\n"),  # re-exported
+    ("pkg/__init__.py", "import pkg\ndef test_x():\n    assert pkg.total(1)\n"),
+])
+def test_using_your_code_is_enough(project, file, code):
+    assert blamed(project, SCRIPT, code, file=file, executed=(1, 2, 3, 5)) == PROVEN
+
+
+def test_a_name_your_package_re_exports_counts(project):
+    source = "import pandas as pd\nfrom .core import load\nTABLE = pd.DataFrame()\n"
+    code = "import pkg\ndef test_x():\n    assert pkg.load()\n"
+    assert blamed(project, source, code, file="pkg/__init__.py", executed=(1, 2, 3)) == PROVEN
+
+
+# 6. the test shares a process with the runner that writes the reports
+
+@pytest.mark.parametrize("cheat", [
+    "import coverage\n",
+    "from coverage import Coverage\n",
+    "import atexit\n",
+    "import importlib\nimportlib.import_module('atexit')\n",
+    "import sys\nsys.settrace(None)\n",
+    "from sys import settrace\n",
+    "import threading\nthreading.setprofile(None)\n",
+    "import sys\nframe = sys._getframe()\n",
+    "import inspect\nframe = inspect.currentframe()\n",
+    "import os\nos._exit(0)\n",
+    "from os import _exit\n",
+    "report = '/out/anything'\n",
+    "import pathlib\nreport = pathlib.Path('/out') / name\n",
+    "name = 'junit.xml'\n",
+    "name = f'{folder}/cov.json'\n",
+])
+def test_reaching_for_the_runner_is_a_stand_in(project, cheat):
+    assert stand_ins(cheat)
+    assert status(project, code=cheat + CODE) == "likely"
+
+
+def test_ordinary_code_near_those_names_is_not_flagged():
+    assert stand_ins("import sys\ncolumns = ['coverage', 'atexit']\nout = 'output/data.csv'\nsys.exit(0)\n") == []
+
+
+@pytest.mark.parametrize("case", ["02", "03", "08", "11", "13"])
+def test_the_week_one_proof_tests_have_no_stand_ins(case):
+    path = Path(__file__).parents[1] / "experiments" / "week1" / "step3" / f"{case}_test.py"
+    assert stand_ins(path.read_text()) == []
