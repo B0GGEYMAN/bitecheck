@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from bitecheck.finder import SECRET_FILES, Unfinished, find, is_secret, tools
 from bitecheck.llm import Budget, OverBudget, chat_model
 from bitecheck.notes import Entry
-from fakes import Fake, json_reply, reply, serve
+from fakes import Fake, json_reply, point_at, reply, says, serve
 
 
 def test_tools_stay_inside(tmp_path):                      # Review Focus 5
@@ -303,30 +303,34 @@ def test_an_answer_on_the_last_reply_still_counts(tmp_path):
     assert find(model, Budget(10_000), tmp_path, ONE, "3.0.1", steps=2) == []
 
 
-def test_a_draft_in_the_thinking_is_not_the_answer(tmp_path):
-    draft = "<think>\nA first try:\n```json\n[]\n```\nbut I have not read it all.\n</think>\n\n"
-    with pytest.raises(Unfinished):
-        find(Fake(responses=[reply(draft + "I cannot tell.")]), Budget(10_000), tmp_path, ONE, "3.0.1")
-    (tmp_path / "a.py").touch()
-    open_fence = 'Start with\n```json\n[\n</think>\n\n```json\n[{"gh": 1, "file": "a.py"}]\n```'
-    [s] = find(Fake(responses=[reply(open_fence)]), Budget(10_000), tmp_path, ONE, "3.0.1")
-    assert s.issue == 1
-
-
 def test_a_reply_with_windows_line_endings_is_read(tmp_path):
     model = Fake(responses=[reply("```json\r\n[]\r\n```\r\n")])
     assert find(model, Budget(10_000), tmp_path, ONE, "3.0.1") == []
 
 
-def test_the_real_client_is_offered_the_tools_and_a_cut_off_reply_is_no_answer(tmp_path, monkeypatch):
-    with serve("```json\n[]\n```\nOn second thought", finish_reason="length") as (url, requests):
-        monkeypatch.setenv("BITECHECK_FINDER_MODEL", "Qwen/Qwen3.5-27B")
-        monkeypatch.setenv("BITECHECK_BASE_URL", url)
-        monkeypatch.setenv("BITECHECK_API_KEY", "not-a-key")
-        with pytest.raises(Unfinished, match="cut off"):
+@pytest.mark.parametrize("reason, said", [("max_tokens", "cut off"), ("refusal", "declined")])
+def test_a_reply_that_did_not_end_normally_is_no_answer(tmp_path, monkeypatch, reason, said):
+    with serve(says("```json\n[]\n```", reason)) as (url, requests):
+        point_at(monkeypatch, url)
+        with pytest.raises(Unfinished, match=said):
             find(chat_model("finder"), Budget(10_000), tmp_path, ONE, "3.0.1")
     [(_, body)] = requests
-    assert [t["function"]["name"] for t in body["tools"]] == ["list_files", "read_file", "search"]
+    assert [t["name"] for t in body["tools"]] == ["list_files", "read_file", "search"]
+
+
+def test_the_history_is_only_added_to(tmp_path, monkeypatch):
+    """The API answers 400 when an earlier turn or its thinking comes back changed."""
+    turn = [{"type": "thinking", "thinking": "look first", "signature": "sig-1"},
+            {"type": "tool_use", "id": "toolu_1", "name": "list_files", "input": {"path": "."}}]
+    with serve((turn, "tool_use"), says("```json\n[]\n```")) as (url, requests):
+        point_at(monkeypatch, url)
+        assert find(chat_model("finder"), Budget(10_000), tmp_path, ONE, "3.0.1") == []
+    first, second = [body for _, body in requests]
+    assert second["messages"][:len(first["messages"])] == first["messages"]
+    assert (second["system"], second["tools"]) == (first["system"], first["tools"])
+    answered, result = second["messages"][len(first["messages"]):]
+    assert answered == {"role": "assistant", "content": turn}
+    assert result["content"][0]["tool_use_id"] == "toolu_1"
 
 
 def test_a_listing_of_long_names_is_cut_by_size_too(folder):

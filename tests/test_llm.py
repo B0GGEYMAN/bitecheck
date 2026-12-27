@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from bitecheck.llm import Budget, OverBudget, chat_model
-from fakes import Fake, reply, serve
+from fakes import Fake, point_at, reply, says, serve
 
 
 def test_budget():
@@ -32,76 +32,49 @@ def test_budget_does_not_trust_a_usage_of_zero():
         Budget(10).add(reply("x" * 400, tokens=0))
 
 
-ENDPOINT = {
-    "BITECHECK_FINDER_MODEL": "some/finder",
-    "BITECHECK_WRITER_MODEL": "some/writer",
-    "BITECHECK_BASE_URL": "http://localhost:9/v1",
-    "BITECHECK_API_KEY": "not-a-key",
-}
-
-
-@pytest.fixture
-def endpoint(monkeypatch):
-    for name, value in ENDPOINT.items():
-        monkeypatch.setenv(name, value)
-    monkeypatch.delenv("BITECHECK_THINKING", raising=False)
-    return monkeypatch
-
-
-@pytest.mark.parametrize("role", ["finder", "writer"])
-def test_chat_model_comes_from_the_environment(endpoint, role):
-    model = chat_model(role)
-    assert model.model_name == f"some/{role}"
-    assert model.openai_api_base == "http://localhost:9/v1"
-    assert model.openai_api_key.get_secret_value() == "not-a-key"
-
-
-@pytest.mark.parametrize("name", ["BITECHECK_WRITER_MODEL", "BITECHECK_BASE_URL", "BITECHECK_API_KEY"])
-@pytest.mark.parametrize("empty", [False, True])
-def test_chat_model_exits_naming_a_missing_variable(endpoint, name, empty):
-    if empty:
-        endpoint.setenv(name, "")
-    else:
-        endpoint.delenv(name)
-    with pytest.raises(SystemExit, match=name):
-        chat_model("writer")
-
-
 def test_fake_gives_a_new_message_each_call():
     # An agent replaces a message whose id it has seen, so a repeated answer must not repeat its id.
     fake = Fake(responses=[reply("a")])
     assert fake.invoke("x").id != fake.invoke("x").id
 
 
-def sent(endpoint, model):
-    """The headers and body of the one request chat_model makes for a call."""
-    endpoint.setenv("BITECHECK_WRITER_MODEL", model)
-    with serve() as (url, requests):
-        endpoint.setenv("BITECHECK_BASE_URL", url)
-        chat_model("writer").invoke("hi")
-    [request] = requests
-    return request
+def sent(monkeypatch, role, **env):
+    """The reply to one call, and the headers and body of the request it made."""
+    with serve(says("ok")) as (url, requests):
+        point_at(monkeypatch, url)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        answer = chat_model(role).invoke("hi")
+    [(headers, body)] = requests
+    return answer, headers, body
 
 
-NO_THINKING = {"enable_thinking": False}
+@pytest.mark.parametrize("role, model", [("finder", "claude-sonnet-5-6"), ("writer", "claude-opus-5-6")])
+def test_the_request_each_role_sends(monkeypatch, role, model):
+    _, headers, body = sent(monkeypatch, role)
+    assert (body["model"], body["max_tokens"], body["stream"]) == (model, 16000, True)
+    assert body["output_config"] == {"effort": "medium"}
+    assert body.get("fallbacks") == ("default" if role == "writer" else None)
+    assert ("server-side-fallback-2026-07-01" in headers.get("anthropic-beta", "")) == (role == "writer")
+    assert not {"temperature", "top_p", "top_k"} & set(body)
+    assert body.get("thinking", {"type": "adaptive"})["type"] == "adaptive"
+    assert body.get("cache_control") == ({"type": "ephemeral"} if role == "finder" else None)
 
 
-@pytest.mark.parametrize("model, thinking, cap, template_kwargs", [
-    ("Qwen/Qwen3.5-27B", None, 8000, NO_THINKING),
-    ("some/QWEN-3", "0", 8000, NO_THINKING),
-    ("Qwen/Qwen3.5-27B", "1", 32000, None),
-    ("some/writer", None, 8000, None),
-    ("some/writer", "1", 32000, None),
-])
-def test_the_request_caps_the_reply_and_sets_thinking(endpoint, model, thinking, cap, template_kwargs):
-    if thinking:
-        endpoint.setenv("BITECHECK_THINKING", thinking)
-    _, body = sent(endpoint, model)
-    assert body["max_tokens"] == cap
-    assert "max_completion_tokens" not in body
-    assert body.get("chat_template_kwargs") == template_kwargs
+def test_model_and_effort_come_from_the_environment(monkeypatch):
+    _, _, body = sent(monkeypatch, "writer", BITECHECK_WRITER_MODEL="claude-sonnet-5-6", BITECHECK_EFFORT="high")
+    assert (body["model"], body["output_config"]) == ("claude-sonnet-5-6", {"effort": "high"})
 
 
-def test_a_request_gives_up_after_600_seconds(endpoint):
-    headers, _ = sent(endpoint, "some/writer")
-    assert float(headers["x-stainless-read-timeout"]) == 600
+def test_an_unknown_effort_exits_naming_the_variable(monkeypatch):
+    monkeypatch.setenv("BITECHECK_EFFORT", "extreme")
+    with pytest.raises(SystemExit, match="BITECHECK_EFFORT"):
+        chat_model("writer")
+
+
+def test_the_budget_counts_cached_tokens_too(monkeypatch):
+    answer, _, _ = sent(monkeypatch, "finder")
+    budget = Budget(1000)
+    budget.add(answer)
+    assert budget.used == 10 + 100 + 20 + 5
+    assert answer.response_metadata["stop_reason"] == "end_turn"

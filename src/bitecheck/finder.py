@@ -18,7 +18,6 @@ from packaging.version import Version
 
 from .llm import Budget
 from .notes import Entry
-from .writer import THOUGHT
 
 # TASK from experiments/week1/step4.py, ported to this agent's tools.
 TASK = """# Task
@@ -210,8 +209,11 @@ def find(model: BaseChatModel, budget: Budget, project: Path, entries: list[Entr
         except ModelCallLimitExceededError:
             raise Unfinished(f"the finder reached its limit of {steps} replies without an answer") from None
     last = state["messages"][-1]
-    if last.response_metadata.get("finish_reason") == "length":  # a draft may be all that got through
+    reason = last.response_metadata.get("stop_reason")
+    if reason in ("max_tokens", "model_context_window_exceeded"):  # a draft may be all that got through
         raise Unfinished("the finder's reply was cut off at the token cap")
+    if reason == "refusal":
+        raise Unfinished("the model declined to answer")
     return _suspects(last.text, files, entries)
 
 
@@ -255,7 +257,7 @@ def _own(path: Path) -> bool:
 
 def _suspects(reply: str, files: set[str], entries: list[Entry]) -> list[Suspect]:
     """The answers that name a listed issue and a file of the project, at most 5."""
-    blocks = JSON_BLOCK.findall(THOUGHT.sub("", reply.replace("\r\n", "\n")))  # no drafts from the thinking
+    blocks = JSON_BLOCK.findall(reply.replace("\r\n", "\n"))
     try:
         answers = json.loads(blocks[-1]) if blocks else None
     except (ValueError, RecursionError):

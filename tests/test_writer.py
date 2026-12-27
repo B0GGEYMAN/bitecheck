@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage
 
 from bitecheck.llm import Budget, OverBudget, chat_model
 from bitecheck.writer import prompt, write_test
-from fakes import Fake, reply, serve
+from fakes import point_at, says, Fake, reply, serve
 
 ARGS = dict(note="GH 5: wrong sum", bug="3.0.1", fix="3.1.0", python="3.12", files={"a.py": "X = 1"})
 
@@ -109,23 +109,19 @@ def written(text):
     return write_test(Fake(responses=[reply(text)]), Budget(1000), **ARGS)
 
 
-@pytest.mark.parametrize("text", [
-    '```python\ndef test_x():\n    assert strip("',
-    "<think>\nA first try:\n```python\ndraft = 1\n```\nbut that",
-])
-def test_writer_takes_nothing_from_a_cut_off_reply_and_says_so(text, caplog):
-    cut = AIMessage(content=text, response_metadata={"finish_reason": "length"})
-    assert write_test(Fake(responses=[cut]), Budget(1000), **ARGS) is None
-    assert "cut off" in caplog.text
-
-
-def test_writer_hears_of_the_cut_off_from_the_real_client(monkeypatch, caplog):
-    with serve("```python\nx = 1\n```", finish_reason="length") as (url, _):
-        monkeypatch.setenv("BITECHECK_WRITER_MODEL", "Qwen/Qwen3.5-27B")
-        monkeypatch.setenv("BITECHECK_BASE_URL", url)
-        monkeypatch.setenv("BITECHECK_API_KEY", "not-a-key")
+@pytest.mark.parametrize("reason", ["max_tokens", "model_context_window_exceeded", "refusal"])
+def test_writer_takes_nothing_from_a_reply_that_did_not_end_normally(reason, monkeypatch, caplog):
+    with serve(says("```python\nx = 1\n```", reason)) as (url, _):
+        point_at(monkeypatch, url)
         assert write_test(chat_model("writer"), Budget(1000), **ARGS) is None
-    assert "cut off" in caplog.text
+    assert reason in caplog.text
+
+
+def test_writer_reads_the_text_and_not_the_thinking(monkeypatch):
+    thought = {"type": "thinking", "thinking": "```python\ndraft = 1\n```", "signature": "sig"}
+    with serve(([thought, {"type": "text", "text": "```python\nfinal = 2\n```"}], "end_turn")) as (url, _):
+        point_at(monkeypatch, url)
+        assert write_test(chat_model("writer"), Budget(1000), **ARGS) == "final = 2\n"
 
 
 def test_writer_does_not_warn_about_a_whole_reply(caplog):
@@ -145,15 +141,6 @@ def test_writer_accepts_a_slightly_indented_closing_fence(indent):
 def test_writer_does_not_close_the_block_at_a_fence_indented_four_spaces():
     code = 'DOC = """\n    ```\n"""\n'
     assert written(f"```python\n{code}```") == code
-
-
-def test_writer_takes_no_draft_from_the_thinking():
-    assert written("<think>\n```python\ndraft = 1\n```\n</think>\n\nI cannot write one.") is None
-
-
-def test_writer_is_not_misled_by_an_open_fence_in_the_thinking():
-    text = "Start with\n```python\nand the data\n</think>\n\n```python\nfinal = 2\n```"
-    assert written(text) == "final = 2\n"
 
 
 def test_writer_keeps_a_test_that_holds_the_closing_think_tag():

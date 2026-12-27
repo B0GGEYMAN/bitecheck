@@ -1,3 +1,5 @@
+> Update 2026-12-27: the models are Claude only. The open-model choices and the BITECHECK_BASE_URL, BITECHECK_API_KEY and BITECHECK_THINKING settings below are superseded.
+
 # BiteCheck First Version Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

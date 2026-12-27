@@ -36,10 +36,6 @@ Reply with exactly one ```python code block holding the whole test file. No othe
 """
 # The closing fence repeats the opening one on a line of its own, so backticks inside the code stay.
 CODE_BLOCK = re.compile(r"(`{3,})python[ \t]*\n(.*?)^ {0,3}\1[ \t]*$", re.DOTALL | re.MULTILINE)
-# A thought ends at a </think> that ends its line; one inside a string in the code does not.
-THOUGHT = re.compile(r"\A.*?</think>[ \t]*$", re.DOTALL | re.MULTILINE)
-
-
 def prompt(*, note: str, bug: str, fix: str | None, python: str, files: dict[str, str]) -> str:
     """What the model is asked. `fix` is None when no release fixes the bug."""
     when_fixed = source = ""
@@ -52,14 +48,14 @@ def prompt(*, note: str, bug: str, fix: str | None, python: str, files: dict[str
 
 def write_test(model: BaseChatModel, budget: Budget, *, note: str, bug: str, fix: str | None,
                python: str, files: dict[str, str]) -> str | None:
-    """The test file the model wrote, or None when its reply was cut off or holds no code block."""
+    """The test file the model wrote, or None when its reply did not end normally or holds no code block."""
     reply = model.invoke(prompt(note=note, bug=bug, fix=fix, python=python, files=files))
     budget.add(reply)
-    if reply.response_metadata.get("finish_reason") == "length":
-        log.warning("the model's reply was cut off at the token cap; no test taken from it")
+    reason = reply.response_metadata.get("stop_reason", "end_turn")
+    if reason not in ("end_turn", "stop_sequence"):  # cut off or declined
+        log.warning("no test taken: the model's reply ended with %r", reason)
         return None
-    answer = THOUGHT.sub("", reply.text.replace("\r\n", "\n"))
-    blocks = CODE_BLOCK.findall(answer)
+    blocks = CODE_BLOCK.findall(reply.text.replace("\r\n", "\n"))
     return blocks[-1][1] if blocks else None
 
 

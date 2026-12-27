@@ -1,3 +1,5 @@
+> Update 2026-12-27: the models are Claude only. The open-model choices and the BITECHECK_BASE_URL, BITECHECK_API_KEY and BITECHECK_THINKING settings below are superseded.
+
 # BiteCheck: which known bugs will hit your code?
 
 Design, 27 December 2026, updated the same day with the week-one results. BiteCheck itself is not
