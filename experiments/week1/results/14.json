@@ -1,0 +1,26 @@
+{
+ "repo": "sacdallago/bio_embeddings",
+ "issue": 9435,
+ "date": "2020-08-20",
+ "bug_repro": {
+  "bug": true,
+  "said": "AssertionError: 1"
+ },
+ "fix_build_error": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nUsing Python 3.8.20 environment at: /srv/kill/envs/14-fix\n  \u00d7 No solution found when resolving dependencies:\n  \u2570\u2500\u25b6 Because allennlp==0.9.0 depends on spacy>=2.1.0,<2.2 and you require\n      spacy==2.3.2, we can conclude that your requirements and allennlp==0.9.0\n      are incompatible.\n      And because you require allennlp==0.9.0, we can conclude that your\n      requirements are unsatisfiable.\n",
+ "bug_before": {
+  "passed": 2,
+  "failed": 4,
+  "error": 0,
+  "skipped": 4,
+  "tail": "/srv/kill/envs/14-bug/lib/python3.7/site-packages/umap/distances.py:757\n  /srv/kill/envs/14-bug/lib/python3.7/site-packages/umap/distances.py:757: DeprecationWarning: invalid escape sequence \\l\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------- generated xml file: /home/sandbox/runs/tmp9_3jn89k/junit.xml ---------\n=========================== short test summary info ============================\nFAILED tests/test_embedder.py::test_embedder_cpu[SeqVecEmbedder] - urllib.err...\nFAILED tests/test_embedder.py::test_embedder_cpu[AlbertEmbedder] - urllib.err...\nFAILED tests/test_embedder.py::test_embedder_cpu[BertEmbedder] - urllib.error...\nFAILED tests/test_embedder.py::test_embedder_cpu[XLNetEmbedder] - urllib.erro...\n4 failed, 2 passed, 4 skipped, 127 warnings in 6.98s"
+ },
+ "bug_after": {
+  "passed": 2,
+  "failed": 4,
+  "error": 0,
+  "skipped": 4,
+  "tail": "/srv/kill/envs/14-bug/lib/python3.7/site-packages/umap/distances.py:757\n  /srv/kill/envs/14-bug/lib/python3.7/site-packages/umap/distances.py:757: DeprecationWarning: invalid escape sequence \\l\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpcqgzb3do/junit.xml ---------\n=========================== short test summary info ============================\nFAILED tests/test_embedder.py::test_embedder_cpu[SeqVecEmbedder] - urllib.err...\nFAILED tests/test_embedder.py::test_embedder_cpu[AlbertEmbedder] - urllib.err...\nFAILED tests/test_embedder.py::test_embedder_cpu[BertEmbedder] - urllib.error...\nFAILED tests/test_embedder.py::test_embedder_cpu[XLNetEmbedder] - urllib.erro...\n4 failed, 2 passed, 4 skipped, 127 warnings in 6.25s"
+ },
+ "caught": [],
+ "changed_lines_run": "1 of 1"
+}

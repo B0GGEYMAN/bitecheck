@@ -1,0 +1,193 @@
+{
+ "2": {
+  "repo": "boschresearch/pylife",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": true,
+  "changed_lines_run": "2 of 2",
+  "proven": true,
+  "tail": "        target = self._maybe_cast_listlike_indexer(target)\n    \n        self._check_indexing_method(method, limit, tolerance)\n    \n        if not self._index_as_unique:\n>           raise InvalidIndexError(self._requires_unique_msg)\nE           pandas.errors.InvalidIndexError: cannot handle overlapping indices; use IntervalIndex.get_indexer_non_unique\n\n/srv/kill/envs/02-bug/lib/python3.12/site-packages/pandas/core/indexes/base.py:3728: InvalidIndexError\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_rebin_2d_histogram_with_overlapping_intervals_in_one_dimension\n1 failed in 1.89s"
+ },
+ "3": {
+  "repo": "transport-data/tools",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": true,
+  "changed_lines_run": "1 of 1",
+  "proven": true,
+  "tail": "\n    def _fill_unit_measure(df: pd.DataFrame, measure: str) -> pd.DataFrame:\n        \"\"\"Fill in the UNIT_MEASURE column of `df`.\"\"\"\n        # Identify the MODE, if any\n>       mode = df.get(\"MODE\", default=pd.Series([None])).unique().item()  # type: ignore\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AttributeError: 'StringArray' object has no attribute 'item'\n\ntransport_data/jrc/__init__.py:210: AttributeError\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_fill_unit_measure_with_string_mode - Att...\n1 failed in 0.10s"
+ },
+ "5": {
+  "repo": "jurgen-paul/vega-altair.",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": false,
+  "changed_lines_run": "0 of 1",
+  "proven": false,
+  "tail": "            byteorder = dtype.numpy_dtype.byteorder\n        elif isinstance(dtype, DatetimeTZDtype):\n            byteorder = dtype.base.byteorder  # type: ignore[union-attr]\n        else:\n>           byteorder = dtype.byteorder\nE           AttributeError: 'BooleanDtype' object has no attribute 'byteorder'\n\n/srv/kill/envs/05-bug/lib/python3.11/site-packages/pandas/core/interchange/column.py:147: AttributeError\n--------- generated xml file: /home/sandbox/runs/tmpwimhfx68/junit.xml ---------\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_nullable_boolean_column_through_interchange_protocol\n1 failed in 2.95s"
+ },
+ "8": {
+  "repo": "openmeteo/htimeseries",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": true,
+  "changed_lines_run": "1 of 2",
+  "proven": true,
+  "tail": "  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/dtypes/inference.py:6: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import Iterable\n\n../../../../../srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3\n  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import MutableMapping\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmp8drd_imp/junit.xml ---------\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_read_keeps_local_time_and_utc_offset - A...\n1 failed, 2 warnings in 0.82s"
+ },
+ "11": {
+  "repo": "GAA-UAM/scikit-fda",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": true,
+  "changed_lines_run": "3 of 3",
+  "proven": true,
+  "tail": "\n../../../../../srv/kill/envs/11-bug/lib/python3.8/site-packages/GPy/models/mrd.py:307\n   /srv/kill/envs/11-bug/lib/python3.8/site-packages/GPy/models/mrd.py:307: SyntaxWarning:\"is not\" with a literal. Did you mean \"!=\"?\n\n../../../../../srv/kill/envs/11-bug/lib/python3.8/site-packages/mpldatacursor/datacursor.py:202\n   /srv/kill/envs/11-bug/lib/python3.8/site-packages/mpldatacursor/datacursor.py:202: SyntaxWarning:\"is not\" with a literal. Did you mean \"!=\"?\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpcopv8k2z/junit.xml ---------\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_row_slice_of_dataframe_with_fdatagrid_column\n1 failed, 5 warnings in 21.89s"
+ },
+ "13": {
+  "repo": "Vamshi-Madineni/NVN-BigData2023",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fails_on_bug": true,
+  "passes_on_fixed": true,
+  "passes_with_workaround": true,
+  "changed_lines_run": "1 of 1",
+  "proven": true,
+  "tail": "    def __next__(self) -> DataFrame:\n        if self._chunksize is None:\n>           raise ValueError(\n                \"chunksize must be set to a positive integer to use as an iterator.\"\n            )\nE           ValueError: chunksize must be set to a positive integer to use as an iterator.\n\n/srv/kill/envs/13-bug/lib/python3.8/site-packages/pandas/io/stata.py:1523: ValueError\n--------- generated xml file: /home/sandbox/runs/tmpc3u61k7j/junit.xml ---------\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_stata_to_csv_converts_every_row - ValueE...\n1 failed in 1.21s"
+ },
+ "14": {
+  "repo": "sacdallago/bio_embeddings",
+  "other_calls": [],
+  "bug_before": {
+   "passed": 0,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0
+  },
+  "bug_after": {
+   "passed": 1,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0
+  },
+  "fix_before": "old code cannot run there",
+  "fails_on_bug": true,
+  "passes_on_fixed": null,
+  "passes_with_workaround": true,
+  "changed_lines_run": "1 of 1",
+  "proven": true,
+  "tail": "  /srv/kill/envs/14-bug/lib/python3.7/site-packages/nltk/ccg/combinator.py:222: DeprecationWarning: invalid escape sequence \\Y\n    \"\"\"\n\n/srv/kill/envs/14-bug/lib/python3.7/site-packages/nltk/treetransforms.py:108\n  /srv/kill/envs/14-bug/lib/python3.7/site-packages/nltk/treetransforms.py:108: DeprecationWarning: invalid escape sequence \\ \n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------- generated xml file: /home/sandbox/runs/tmp2s1_gg0i/junit.xml ---------\n=========================== short test summary info ============================\nFAILED test_bitecheck_step3.py::test_numeric_sequence_ids_become_hdf5_dataset_names\n1 failed, 106 warnings in 5.39s"
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "repo": "boschresearch/pylife",
+ "issue": 64825,
+ "date": "2026-03-24",
+ "bug_repro": {
+  "bug": true,
+  "said": "pandas.errors.InvalidIndexError: cannot handle overlapping indices; use IntervalIndex.get_indexer_non_unique"
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 1814,
+  "failed": 1,
+  "error": 1,
+  "skipped": 37,
+  "tail": "        if not self._index_as_unique:\n>           raise InvalidIndexError(self._requires_unique_msg)\nE           pandas.errors.InvalidIndexError: cannot handle overlapping indices; use IntervalIndex.get_indexer_non_unique\n\n/srv/kill/envs/02-bug/lib/python3.12/site-packages/pandas/core/indexes/base.py:3728: InvalidIndexError\n----------------------------- Captured stdout call -----------------------------\n3.0.1\n=========================== short test summary info ============================\nFAILED tests/utils/test_histogram.py::test_overlapping_2d_bins - pandas.error...\nERROR tests/demos/test_demo_notebooks.py\nERROR tests/demos/test_demo_notebooks.py\n1 failed, 1814 passed, 37 skipped, 2 errors in 81.99s (0:01:21)"
+ },
+ "bug_after": {
+  "passed": 1815,
+  "failed": 0,
+  "error": 1,
+  "skipped": 37,
+  "tail": "Hint: make sure your test modules/packages have valid Python names.\nTraceback:\n/srv/kill/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/demos/test_demo_notebooks.py:21: in <module>\n    from IPython.core.profiledir import ProfileDir\nE   ModuleNotFoundError: No module named 'IPython'\n=========================== short test summary info ============================\nERROR tests/demos/test_demo_notebooks.py\nERROR tests/demos/test_demo_notebooks.py\n1815 passed, 37 skipped, 2 errors in 84.10s (0:01:24)"
+ },
+ "fix_before": {
+  "passed": 1814,
+  "failed": 1,
+  "error": 1,
+  "skipped": 37,
+  "tail": "\ntests/stress/rainflow/test_fkm_nonlinear.py: 63 warnings\n  /home/sandbox/runs/tmp4q73__t5/src/src/pylife/stress/rainflow/fkm_nonlinear.py:831: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).\n  See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.\n    history.set_index(HISTORY_INDEX_LEVELS, inplace=True)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/utils/test_histogram.py::test_rebin_histogram_2d_not_rebin_fill\nERROR tests/demos/test_demo_notebooks.py\nERROR tests/demos/test_demo_notebooks.py\n1 failed, 1814 passed, 37 skipped, 768 warnings, 2 errors in 83.97s (0:01:23)"
+ },
+ "caught": [
+  "tests.utils.test_histogram::test_overlapping_2d_bins"
+ ],
+ "changed_lines_run": "2 of 2"
+}

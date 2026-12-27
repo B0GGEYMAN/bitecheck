@@ -1,0 +1,36 @@
+{
+ "repo": "jurgen-paul/vega-altair.",
+ "issue": 55332,
+ "date": "2023-09-30",
+ "bug_repro": {
+  "bug": true,
+  "said": "AttributeError: 'BooleanDtype' object has no attribute 'byteorder'"
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 233,
+  "failed": 6,
+  "error": 1,
+  "skipped": 155,
+  "tail": "\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpsut5htm_/junit.xml ---------\n=========================== short test summary info ============================\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_arguments_syntax-vl-convert]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_methods_syntax-vl-convert]\nERROR tests/test_toplevel.py\n6 failed, 233 passed, 155 skipped, 16 warnings, 1 error in 35.99s"
+ },
+ "bug_after": {
+  "passed": 233,
+  "failed": 6,
+  "error": 1,
+  "skipped": 155,
+  "tail": "\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpyu00ae5j/junit.xml ---------\n=========================== short test summary info ============================\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_arguments_syntax-vl-convert]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_methods_syntax-vl-convert]\nERROR tests/test_toplevel.py\n6 failed, 233 passed, 155 skipped, 16 warnings, 1 error in 32.19s"
+ },
+ "fix_before": {
+  "passed": 233,
+  "failed": 6,
+  "error": 1,
+  "skipped": 155,
+  "tail": "\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmp3fiom5c5/junit.xml ---------\n=========================== short test summary info ============================\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_chart[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_arguments_syntax]\nFAILED tests/test_examples.py::test_from_and_to_json_roundtrip[tests.examples_methods_syntax]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_arguments_syntax-vl-convert]\nFAILED tests/test_examples.py::test_render_examples_to_png[tests.examples_methods_syntax-vl-convert]\nERROR tests/test_toplevel.py\n6 failed, 233 passed, 155 skipped, 36 warnings, 1 error in 33.91s"
+ },
+ "caught": [],
+ "changed_lines_run": "1 of 1"
+}
