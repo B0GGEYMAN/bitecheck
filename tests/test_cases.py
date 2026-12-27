@@ -1,4 +1,6 @@
+import contextlib
 import subprocess
+import urllib.error
 from dataclasses import replace
 from pathlib import Path
 
@@ -71,3 +73,12 @@ def test_candidates_keep_one_commit_per_project_that_has_tests(tmp_path):
 
     [found] = candidates(9, tmp_path, get)
     assert (found["repo"], found["sha"], found["issue"], found["date"]) == ("a/a", "s", 7, "2026-01-02")
+
+
+@pytest.mark.parametrize("headers, limited", [({"x-ratelimit-remaining": "0"}, True), ({}, False)])
+def test_only_a_real_request_limit_is_taken_for_one(tmp_path, headers, limited):
+    def get(path, cache):
+        raise urllib.error.HTTPError(path, 403, "Forbidden", headers, None)
+
+    with contextlib.nullcontext() if limited else pytest.raises(urllib.error.HTTPError):
+        assert candidates(1, tmp_path, get) == []

@@ -100,7 +100,8 @@ def candidates(limit: int, cache: Path, get=None) -> list[dict]:
                         f"&per_page=100&page={page}", cache)["items"]
             for item in items:
                 repo = item["repository"]["full_name"]
-                if repo in projects or repo.startswith("pandas-dev/") or item["repository"].get("fork"):
+                bot = (item.get("author") or {}).get("type") == "Bot"  # version bumps: not worth a request
+                if bot or repo in projects or repo.startswith("pandas-dev/") or item["repository"].get("fork"):
                     continue
                 commit = get(f"repos/{repo}/commits/{item['sha']}", cache)
                 files = [f["filename"] for f in commit.get("files", [])
@@ -121,8 +122,9 @@ def candidates(limit: int, cache: Path, get=None) -> list[dict]:
             if not items:
                 break
     except urllib.error.HTTPError as error:
-        if error.code not in (403, 429):
-            raise
+        headers = error.headers or {}
+        if not (error.code == 429 or headers.get("x-ratelimit-remaining") == "0" or headers.get("retry-after")):
+            raise  # refused for another reason, such as a proxy that limits which repositories may be read
         logging.warning("GitHub's request limit is reached; run again later (answers are cached)")
     return found
 

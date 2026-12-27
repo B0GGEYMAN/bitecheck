@@ -38,7 +38,8 @@ recent version (`claude update`).
 bitecheck scan examples/bands
 ```
 
-The example has a real bug (pandas GH 64825). Then scan your own project:
+The example has a real bug (pandas GH 64825). You should see `1 proven`; our run on 2026-12-27 used
+about 95,000 tokens. Then scan your own project:
 
 ```bash
 bitecheck scan path/to/project

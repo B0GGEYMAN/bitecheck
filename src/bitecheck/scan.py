@@ -45,9 +45,11 @@ def scan(project: Path, recipe: Recipe, entries: list[Entry], *, finder, writer,
                 code = None if source is None else write_test(
                     writer, budget, note=suspect.note, bug=recipe.pandas, fix=suspect.version,
                     python=recipe.python, files={suspect.file: source})
-            except OverBudget:
-                stopped = "token limit reached"
-                findings += [Finding(left, Verdict("unknown", "token limit"), None) for left in suspects[number:]]
+            except (OverBudget, ModelFailed) as error:
+                over = isinstance(error, OverBudget)
+                stopped = "token limit reached" if over else str(error)
+                why = "token limit" if over else "not tested: the scan stopped"
+                findings += [Finding(left, Verdict("unknown", why), None) for left in suspects[number:]]
                 break
             verdict = Verdict("likely", "no test written") if code is None else prove(
                 project, recipe, code, suspect.version, suspect.file, suspect.function)

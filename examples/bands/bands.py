@@ -3,7 +3,7 @@ import pandas as pd
 
 
 def stack_by_band(measurements: list[pd.Series], bands: pd.IntervalIndex) -> pd.Series:
-    """One series with the band as the outer index level, in the order the bands are given."""
+    """One series with the band as the outer index level, in the order the bands are given; bands may overlap."""
     return pd.concat(measurements, keys=bands, levels=[bands], names=["band"])
 
 

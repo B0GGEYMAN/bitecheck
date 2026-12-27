@@ -69,7 +69,9 @@ def test_the_rest_are_unknown_at_the_token_limit(parts):
 
 
 def test_a_failed_model_or_build_stops_the_scan(parts, monkeypatch):
-    assert parts(raising(ModelFailed("claude code failed: Not logged in"))).stopped.endswith("Not logged in")
+    report = parts(raising(ModelFailed("paused: your seven-day limit is 93% used")))
+    assert report.stopped.startswith("paused")
+    assert [f.verdict.reason for f in report.findings] == ["not tested: the scan stopped"] * 2
     monkeypatch.setattr(scan, "image", raising(Unbuildable("no wheel")))
     assert parts(None).stopped == "could not build: no wheel"
 
