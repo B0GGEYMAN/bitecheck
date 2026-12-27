@@ -2,16 +2,19 @@
 import json
 import os
 import re
-import shutil
 import stat
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware, ModelCallLimitMiddleware
+from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool, tool
+from packaging.version import Version
 
 from .llm import Budget
 from .notes import Entry
@@ -40,6 +43,12 @@ Reply [] if none.
 """
 MAX_BYTES = 2_000_000  # a larger file is neither copied nor shown
 SKIPPED = {".git", "__pycache__", "node_modules"}  # folders that are not the project's own code
+# Names that may hold secrets, as lower-case globs. No such file or folder is copied for the model.
+# Other code that copies a project can leave out the same ones with is_secret.
+SECRET_FILES = (".env*", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "*.p12", "*.pfx", ".netrc", ".pypirc",
+                ".npmrc", "credentials*",
+                "id_ecdsa*", ".git-credentials")
+DEPTH = 50  # folders further down are not copied: removing a very deep tree runs out of stack
 PAGE = 30_000  # characters of text in one tool answer
 LINE = 3_000  # characters of a line that are shown; release-note entries reach 2,248
 MATCHES = 100  # lines one search shows
@@ -59,6 +68,12 @@ class Suspect:
 
 class Unfinished(Exception):
     """The agent ended without an answer, which is not the same as finding nothing."""
+
+
+def is_secret(name: str) -> bool:
+    """Whether a file or folder of this name may hold secrets. Case is ignored."""
+    # Python files are the code under study, so `credentials.py` is not left out.
+    return not name.lower().endswith(".py") and any(fnmatchcase(name.lower(), pattern) for pattern in SECRET_FILES)
 
 
 def tools(root: Path, opened: list[str]) -> list[BaseTool]:
@@ -83,9 +98,10 @@ def tools(root: Path, opened: list[str]) -> list[BaseTool]:
         if folder is None or not folder.is_dir():
             return "error: no such folder; list_files with no path shows every file"
         names = [name(file) for file in _files(folder)]
-        if len(names) > NAMES:
-            names[NAMES:] = [f"[{len(names) - NAMES} more files; list a folder further down]"]
-        return "\n".join(names) or "no files"
+        shown = _fitting(names[:NAMES])
+        if len(shown) < len(names):
+            shown.append(f"[{len(names) - len(shown)} more files; list a folder further down]")
+        return "\n".join(shown) or "no files"
 
     @tool
     def read_file(path: str, start: int = 1) -> str:
@@ -99,12 +115,7 @@ def tools(root: Path, opened: list[str]) -> list[BaseTool]:
         opened.append(name(file))
         lines = text.splitlines()
         first = max(start, 1)
-        page, size = [], 0
-        for line in map(_cut, lines[first - 1:]):
-            if size + len(line) > PAGE:
-                break
-            page.append(line)
-            size += len(line) + 1
+        page = _fitting(map(_cut, lines[first - 1:]))
         after = first + len(page)
         more = [f"[read_file with start={after} for more]"] if after <= len(lines) else []
         return "\n".join([f"[{name(file)}: {len(lines)} lines; from line {first}]", *page, *more])
@@ -143,14 +154,20 @@ def _files(folder: Path) -> list[Path]:
     return sorted(path for path in paths if stat.S_ISREG(path.lstat().st_mode))
 
 
-def _text(file: Path) -> str | None:
-    """A file's text, or None when it is too large, binary or unreadable."""
+def _read(file: Path) -> bytes | None:
+    """A file's bytes, or None when it cannot be read or is over MAX_BYTES."""
     try:
         with file.open("rb") as handle:
             data = handle.read(MAX_BYTES + 1)
     except OSError:
         return None
-    if len(data) > MAX_BYTES or b"\0" in data:
+    return data if len(data) <= MAX_BYTES else None
+
+
+def _text(file: Path) -> str | None:
+    """A file's text, or None when it is too large, binary or unreadable."""
+    data = _read(file)
+    if data is None or b"\0" in data:
         return None
     return data.decode("utf-8", errors="replace")
 
@@ -159,22 +176,39 @@ def _cut(line: str) -> str:
     return line if len(line) <= LINE else line[:LINE] + " [line cut]"
 
 
+def _fitting(lines: Iterable[str]) -> list[str]:
+    """The first of `lines` that together stay within PAGE characters."""
+    taken, size = [], 0
+    for line in lines:
+        size += len(line) + 1
+        if size > PAGE:
+            break
+        taken.append(line)
+    return taken
+
+
 def find(model: BaseChatModel, budget: Budget, project: Path, entries: list[Entry], bug: str, *,
          steps: int = 40, opened: list[str] | None = None) -> list[Suspect]:
     """The bugs among `entries` that the agent says `project` hits on pandas `bug`."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
         copy = root / "project"
-        _copy(project, copy)
-        (root / "changes.txt").write_text("".join(f"[{e.version}] {e.text}\n" for e in entries), encoding="utf-8")
+        try:
+            _copy(project, copy)
+            (root / "changes.txt").write_text("".join(f"[{e.version}] {e.text}\n" for e in entries), encoding="utf-8")
+        except (OSError, RecursionError, ValueError) as error:
+            raise Unfinished(f"could not copy the project: {error}") from error
         files = {path.relative_to(copy).as_posix() for path in _files(copy)}
         agent = create_agent(model, tools(root, [] if opened is None else opened),
                              system_prompt=TASK.format(bug=bug, steps=steps),
-                             middleware=[ModelCallLimitMiddleware(run_limit=steps, exit_behavior="end"),
+                             middleware=[ModelCallLimitMiddleware(run_limit=steps, exit_behavior="error"),
                                          _Charge(budget)])
-        # A model call is several graph steps, so the graph's own limit is set well above `steps`.
-        state = agent.invoke({"messages": [{"role": "user", "content": "Find the entries this project hits."}]},
-                             {"recursion_limit": 10 * steps + 10})
+        try:
+            # A model call is several graph steps, so the graph's own limit is set well above `steps`.
+            state = agent.invoke({"messages": [{"role": "user", "content": "Find the entries this project hits."}]},
+                                 {"recursion_limit": 10 * steps + 10})
+        except ModelCallLimitExceededError:
+            raise Unfinished(f"the finder reached its limit of {steps} replies without an answer") from None
     last = state["messages"][-1]
     if last.response_metadata.get("finish_reason") == "length":  # a draft may be all that got through
         raise Unfinished("the finder's reply was cut off at the token cap")
@@ -193,19 +227,30 @@ class _Charge(AgentMiddleware):
 
 
 def _copy(project: Path, into: Path) -> None:
-    """The project's own files: no links, special or huge files, git data or installed packages."""
-    shutil.copytree(project, into, ignore=lambda folder, names: [n for n in names if not _own(Path(folder, n))])
+    """Copy the project's own files into the new folder `into`. What cannot be read is left out."""
+    os.scandir(project).close()  # a project that cannot be listed at all is an error, not an empty one
+    for here, folders, names in os.walk(project):  # a folder that cannot be listed is passed over
+        source = Path(here)
+        below = source.relative_to(project)
+        (into / below).mkdir()
+        folders[:] = [name for name in folders if len(below.parts) < DEPTH and _own(source / name)]
+        for name in names:
+            data = _read(source / name) if _own(source / name) else None
+            if data is not None:
+                (into / below / name).write_bytes(data)
 
 
 def _own(path: Path) -> bool:
-    try:
-        path.name.encode()  # a name that is not UTF-8 cannot be sent to a model
-    except UnicodeEncodeError:
+    """Whether the copy takes this file or folder. Links and special files are never taken."""
+    if not path.name.isprintable() or is_secret(path.name):  # a line break in a name can forge lines
         return False
-    info = path.lstat()
-    if stat.S_ISDIR(info.st_mode):
-        return path.name not in SKIPPED and not (path / "pyvenv.cfg").is_file()  # a virtual environment
-    return stat.S_ISREG(info.st_mode) and info.st_size <= MAX_BYTES
+    try:
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            return path.name not in SKIPPED and not (path / "pyvenv.cfg").is_file()  # a virtual environment
+        return stat.S_ISREG(info.st_mode)
+    except OSError:  # it cannot even be looked at
+        return False
 
 
 def _suspects(reply: str, files: set[str], entries: list[Entry]) -> list[Suspect]:
@@ -217,16 +262,21 @@ def _suspects(reply: str, files: set[str], entries: list[Entry]) -> list[Suspect
         answers = None
     if not isinstance(answers, list):
         raise Unfinished("the finder ended without a JSON list")
-    found = []
+    found = {}  # by entry, file and function, in the model's order
     for answer in (a for a in answers if isinstance(a, dict)):
         number = re.fullmatch(r"\D*(\d{1,9})\D*", str(answer.get("gh")))  # 123, "123" or "GH 123"
         issue = int(number[1]) if number else None
-        entry = next((e for e in entries if issue in e.issues), None)
+        cited = [e for e in entries if issue in e.issues]
         file = _named(answer.get("file"), files)
-        if entry and file:
-            found.append(Suspect(issue, file, str(answer.get("function") or ""), str(answer.get("why") or ""),
-                                 entry.version, entry.text))
-    return found[:5]
+        if cited and file:
+            entry = max(cited, key=lambda e: Version(e.version))  # the newest release that cites it
+            function = str(answer.get("function") or "")
+            found.setdefault((entry, file, function), Suspect(
+                issue, file, function, str(answer.get("why") or ""), entry.version, entry.text))
+    if answers and not found:
+        raise Unfinished(f"all {len(answers)} of the finder's answers were dropped: none names both a listed "
+                         "issue and a file of the project")
+    return list(found.values())[:5]
 
 
 def _named(file: object, files: set[str]) -> str | None:

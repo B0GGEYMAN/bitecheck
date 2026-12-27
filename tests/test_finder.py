@@ -1,10 +1,12 @@
 import os
 import re
+import subprocess
+from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
 
-from bitecheck.finder import Unfinished, find, tools
+from bitecheck.finder import SECRET_FILES, Unfinished, find, is_secret, tools
 from bitecheck.llm import Budget, OverBudget, chat_model
 from bitecheck.notes import Entry
 from fakes import Fake, json_reply, reply, serve
@@ -245,7 +247,8 @@ def test_an_answer_cannot_name_a_file_outside_the_copy(tmp_path):
     (tmp_path / "secret").write_text("s3cret")
     (project / "link").symlink_to(tmp_path / "secret")
     named = ["../secret", str(tmp_path / "secret"), "link", "changes.txt", "project/../changes.txt", "", "."]
-    assert answers(project, [{"gh": 1, "file": name} for name in named]) == []
+    with pytest.raises(Unfinished, match="all 7 of"):
+        answers(project, [{"gh": 1, "file": name} for name in named])
 
 
 def test_a_malformed_answer_is_skipped_and_the_rest_are_kept(tmp_path):
@@ -290,9 +293,14 @@ def test_the_budget_stops_the_run(tmp_path):
 
 def test_the_step_limit_is_what_ends_a_long_run(tmp_path):
     model = Recorder(responses=[calls(("list_files", {}))])
-    with pytest.raises(Unfinished):
+    with pytest.raises(Unfinished, match="limit of 40 replies"):
         find(model, Budget(10_000), tmp_path, [], "3.0.1")
     assert len(model.seen) == 40
+
+
+def test_an_answer_on_the_last_reply_still_counts(tmp_path):
+    model = Fake(responses=[calls(("list_files", {})), json_reply([])])
+    assert find(model, Budget(10_000), tmp_path, ONE, "3.0.1", steps=2) == []
 
 
 def test_a_draft_in_the_thinking_is_not_the_answer(tmp_path):
@@ -319,3 +327,151 @@ def test_the_real_client_is_offered_the_tools_and_a_cut_off_reply_is_no_answer(t
             find(chat_model("finder"), Budget(10_000), tmp_path, ONE, "3.0.1")
     [(_, body)] = requests
     assert [t["function"]["name"] for t in body["tools"]] == ["list_files", "read_file", "search"]
+
+
+def test_a_listing_of_long_names_is_cut_by_size_too(folder):
+    deep = folder.joinpath(*["d" * 240] * 14)
+    deep.mkdir(parents=True)
+    for n in range(500):
+        (deep / f"{n:03}.py").write_text("needle\n")
+    listed = use(folder, "list_files")
+    *names, last = listed.split("\n")
+    assert len(listed) < 40_000 and names
+    assert last.startswith(f"[{502 - len(names)} more files")
+    assert len(use(folder, "search", pattern="needle")) < 40_000
+
+
+def listing(project, *extra_calls):
+    """What the agent is told when it lists the copy of `project`, then what each extra call answers."""
+    model = Recorder(responses=[calls(("list_files", {}), *extra_calls), json_reply([])])
+    assert find(model, Budget(100_000), project, ONE, "3.0.1") == []
+    return [message.content for message in model.seen[1][-1 - len(extra_calls):]]
+
+
+def write(folder, *names, text="s3cret\n"):
+    for name in names:
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+
+
+SECRET = [".env", ".env.local", ".envrc", "server.pem", "tls.key", "id_rsa", "id_rsa.pub", "id_ed25519",
+          "cert.p12", "cert.pfx", ".netrc", ".pypirc", ".npmrc", "credentials", "credentials.json", "Server.PEM",
+          ".ENV"]
+ORDINARY = ["environment.py", "env.py", "key.py", "monkey", "pem.py", "my_credentials.py", "netrc.py", "credentials.py"]
+
+
+@pytest.mark.parametrize("name", SECRET)
+def test_a_secret_file_name_is_recognised(name):
+    assert is_secret(name)
+
+
+@pytest.mark.parametrize("name", ORDINARY)
+def test_an_ordinary_file_name_is_not_a_secret(name):
+    assert not is_secret(name)
+
+
+def test_the_secret_patterns_are_there_to_reuse():
+    assert {".env*", "*.pem", "*.key", "id_rsa*", "credentials*"} <= set(SECRET_FILES)
+
+
+def test_secret_files_never_reach_the_model(tmp_path):
+    write(tmp_path, *[f"{n}/{name}" for n, name in enumerate(SECRET)])  # one folder each: some differ only in case
+    write(tmp_path, ".env/settings.py", "credentials/service.json", "a.py")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    listed, found = listing(tmp_path, ("search", {"pattern": "s3cret"}))
+    assert listed == "changes.txt\nproject/a.py"
+    assert found.startswith("no matches")
+
+
+def test_names_that_are_not_printable_are_left_out(tmp_path):
+    write(tmp_path, "a.py", "new\nline.py", "esc\x1b[2Jape.py", "flip\u202eyp.py", "dir\nty/b.py", text="x = 1\n")
+    write(tmp_path, "caf\u00e9 menu.py", text="x = 1\n")
+    assert listing(tmp_path) == ["changes.txt\nproject/a.py\nproject/caf\u00e9 menu.py"]
+
+
+def test_what_cannot_be_read_is_left_out(tmp_path, monkeypatch):
+    """Simulated, because permissions do not stop root."""
+    write(tmp_path, "a.py", "locked.py", "shut/b.py", "sealed/c.py", text="x = 1\n")
+    opening, scanning, looking = Path.open, os.scandir, Path.lstat
+
+    def deny(path, real, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and os.path.basename(path) in ("locked.py", "shut", "c.py"):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", lambda self, *a, **k: deny(self, opening, *a, **k))
+    monkeypatch.setattr(os, "scandir", lambda path=".": deny(path, scanning))
+    monkeypatch.setattr(Path, "lstat", lambda self: deny(self, looking) if self.name == "c.py" else looking(self))
+    assert listing(tmp_path) == ["changes.txt\nproject/a.py"]
+
+
+@pytest.fixture
+def deep(tmp_path):
+    """A project 600 folders deep, removed by `rm` because Python's own removal recurses."""
+    project = tmp_path / "mine"
+    write(project, "a.py", "d/d/d/b.py", text="x = 1\n")
+    folder = project
+    for _ in range(600):
+        folder = folder / "d"
+        folder.mkdir(exist_ok=True)
+    (folder / "bottom.py").write_text("x = 1\n")
+    yield project
+    subprocess.run(["rm", "-rf", str(project)], check=True)
+
+
+def test_a_very_deep_tree_is_cut_not_a_crash(deep):
+    assert listing(deep) == ["changes.txt\nproject/a.py\nproject/d/d/d/b.py"]
+
+
+@pytest.mark.parametrize("project", ["missing", "a_file", "."])
+def test_a_project_that_cannot_be_copied_is_unfinished(tmp_path, monkeypatch, project):
+    write(tmp_path, "a_file")
+    if project == ".":  # the project is fine, the disk the copy goes to is full
+        def full(self, data):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(Path, "write_bytes", full)
+    reason = {"missing": "No such file", "a_file": "Not a directory", ".": "No space left"}[project]
+    with pytest.raises(Unfinished, match=f"could not copy the project.*{reason}"):
+        find(Fake(responses=[json_reply([])]), Budget(10_000), tmp_path / project, ONE, "3.0.1")
+
+
+@pytest.mark.parametrize("answer", [
+    [{"gh": 999, "file": "a.py"}, {"gh": 1, "file": "nope.py"}],
+    ["text", {}],
+])
+def test_an_answer_that_is_all_dropped_is_not_an_empty_answer(tmp_path, answer):
+    (tmp_path / "a.py").touch()
+    with pytest.raises(Unfinished, match="all 2 of"):
+        answers(tmp_path, answer)
+
+
+def test_the_same_suspect_is_counted_once(tmp_path):
+    (tmp_path / "a.py").touch()
+    (tmp_path / "b.py").touch()
+    entries = [Entry(frozenset({1, 2}), "3.1.0", "two numbers"),
+               *[Entry(frozenset({n}), "3.1.0", f"entry {n}") for n in range(3, 9)]]
+
+    def hit(gh, function="f", file="a.py"):
+        return {"gh": gh, "file": file, "function": function, "why": f"{gh} {function} {file}"}
+
+    said = [hit(1), hit(1), hit(2), hit(1, file="project/a.py"), hit(1, "g"), hit(1, file="b.py"),
+            hit(3), hit(4), hit(5)]
+    found = find(Fake(responses=[json_reply(said)]), Budget(10_000), tmp_path, entries, "3.0.1")
+    assert [s.why for s in found] == ["1 f a.py", "1 g a.py", "1 f b.py", "3 f a.py", "4 f a.py"]
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 0, 2)])
+def test_an_issue_cited_twice_takes_the_newest_release(tmp_path, order):
+    (tmp_path / "a.py").touch()
+    cited = [Entry(frozenset({1}), version, f"as of {version}") for version in ("3.9.0", "3.10.0", "3.1.0")]
+    model = Fake(responses=[json_reply([{"gh": 1, "file": "a.py"}])])
+    [s] = find(model, Budget(10_000), tmp_path, [cited[n] for n in order], "3.0.1")
+    assert (s.version, s.note) == ("3.10.0", "as of 3.10.0")
+
+
+def test_a_relative_project_path_is_copied_whatever_its_own_name(tmp_path, monkeypatch):
+    project = tmp_path / "credentials"  # the skip rules are for what is inside the project
+    write(project, "a.py", "sub/b.py", text="x = 1\n")
+    monkeypatch.chdir(project)
+    assert listing(Path(".")) == ["changes.txt\nproject/a.py\nproject/sub/b.py"]
