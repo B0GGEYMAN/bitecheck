@@ -25,8 +25,23 @@ Cases 05 and 11 were searched twice more with each prompt (search only, so "name
 | 05 | 1 of 2 | 1 of 2 |
 | 11 | 0 of 2 | 1 of 2 |
 
-So the drop from 5 to 4 is not the prompt change; neither total is stable. `bitecheck scan --passes N`
-searches N times and tests everything any search names. It has not been scored.
+Neither total is stable. Later runs (below) leave one doubt: for case 05 the final prompt has named the bug in
+1 of 6 searches, the old one in 2 of 3. That is too few to tell, but the prompt change may hurt this case.
+
+## Three searches per scan (`--passes 3`, final prompt)
+
+| case | searches that named the bug | result | warnings | tokens |
+|---|---|---|---|---|
+| 02 | 3 of 3 | found | 1 | 839,177 |
+| 03 | 2 of 3 | found | 1 | 497,963 |
+| 05 | 0 of 3 | **missed** | 0 | 350,749 |
+| 08 | 3 of 3 | found | 2 | 216,893 |
+| 11 | 1 of 3 | found | 2 | 327,334 |
+| 13 | 3 of 3 | found | 2 | 248,249 |
+| **total** | **12 of 18** | **5 of 6** | 8 | 2,480,365 |
+
+About three times the tokens of one search. In case 08 the two warnings are on the same function under two
+issue numbers, and may be one defect; not checked. `range_histogram` in case 02 was not named this time.
 
 ## Case 02
 
