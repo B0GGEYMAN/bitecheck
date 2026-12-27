@@ -31,7 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("--pandas", type=lambda v: str(Version(v)), help="default: the project's pandas== pin")
     command.add_argument("--date", type=date.fromisoformat, default=date.today(),
                          help="install nothing uploaded after this day (default: today)")
-    command.add_argument("--budget", type=int, default=600_000, help="most tokens to spend (default: 600000)")
+    command.add_argument("--passes", type=int, choices=range(1, 6), default=1, metavar="N",
+                         help="search N times and test what any search names (1 to 5, default 1)")
+    command.add_argument("--budget", type=int, help="most tokens to spend (default: 600000 for each pass)")
     args = parser.parse_args(argv)
     if not args.path.is_dir():
         parser.error(f"{args.path} is not a folder")
@@ -42,7 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         recipe = recipe_for(args.path, args.date.isoformat(), args.pandas)
         # shortcut: the notes are fetched once; delete the cache folder to see newer releases
         entries = index(fetch(cache_dir()), recipe.pandas)
-        report = scan(args.path, recipe, entries, budget=Budget(args.budget), **models)
+        budget = Budget(600_000 * args.passes if args.budget is None else args.budget)
+        report = scan(args.path, recipe, entries, budget=budget, passes=args.passes, **models)
     except (Unbuildable, OSError, subprocess.CalledProcessError, anthropic.AnthropicError) as error:
         print(f"bitecheck: {error}", file=sys.stderr)
         return 2

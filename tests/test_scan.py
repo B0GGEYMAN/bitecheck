@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,7 @@ from fakes import Fake, json_reply, reply
 from bitecheck import cli, scan
 from bitecheck.cases import checkout, load
 from bitecheck.envs import Recipe, Unbuildable, recipe_for
-from bitecheck.finder import Suspect
+from bitecheck.finder import Suspect, Unfinished
 from bitecheck.llm import Budget, ModelFailed, OverBudget
 from bitecheck.notes import Entry, fetch, index
 from bitecheck.scan import Finding, Report, render
@@ -43,9 +44,9 @@ def parts(tmp_path, monkeypatch):
     monkeypatch.setattr(scan, "find", lambda *a, **k: [SUSPECT, SUSPECT])
     monkeypatch.setattr(scan, "prove", lambda *a: Verdict("proven", "because"))
 
-    def run(write):
+    def run(write, **options):
         monkeypatch.setattr(scan, "write_test", write)
-        return scan.scan(tmp_path, RECIPE, ENTRIES, finder=None, writer=None, budget=Budget(10))
+        return scan.scan(tmp_path, RECIPE, ENTRIES, finder=None, writer=None, budget=Budget(10), **options)
 
     return run
 
@@ -61,6 +62,36 @@ def test_each_suspect_gets_a_verdict(parts):
     assert [f.verdict.status for f in report.findings] == ["proven", "proven"]
     assert (report.newest, report.stopped) == ("3.1.0", None)
     assert [f.verdict.reason for f in parts(lambda *a, **k: None).findings] == ["no test written"] * 2
+
+
+def test_passes_merge_what_each_one_names(parts, monkeypatch):
+    again = replace(SUSPECT, function=f"Class.{SUSPECT.function}()")  # the same place, written another way
+    other = replace(SUSPECT, function="other")
+    answers = iter([[SUSPECT], [again, other]])
+    monkeypatch.setattr(scan, "find", lambda *a, **k: next(answers))
+    report = parts(lambda *a, **k: "code", passes=2)
+    assert [f.suspect for f in report.findings] == [SUSPECT, other] and report.stopped is None
+
+
+def test_the_same_method_name_in_two_classes_is_two_places(parts, monkeypatch):
+    answers = iter([[replace(SUSPECT, function="A.f")], [replace(SUSPECT, function="B.f")]])
+    monkeypatch.setattr(scan, "find", lambda *a, **k: next(answers))
+    assert len(parts(lambda *a, **k: "code", passes=2).findings) == 2
+
+
+def test_a_lost_pass_keeps_what_was_already_named(parts, monkeypatch):
+    answers = iter([[SUSPECT]])
+
+    def find(*a, **k):
+        found = next(answers, None)
+        if found is None:
+            raise Unfinished("no JSON list")
+        return found
+
+    monkeypatch.setattr(scan, "find", find)
+    report = parts(lambda *a, **k: "code", passes=3)
+    assert [f.verdict.status for f in report.findings] == ["proven"]
+    assert report.stopped == "a search pass did not finish: no JSON list"
 
 
 def test_the_rest_are_unknown_at_the_token_limit(parts):
@@ -109,3 +140,24 @@ def test_end_to_end(tmp_path):
     report = scan.scan(old, case.recipe, [entry], finder=Fake(responses=[json_reply([hit])]),
                        writer=writer, budget=Budget(10_000))
     assert [f.verdict.status for f in report.findings] == ["proven"], report
+
+
+@pytest.mark.parametrize("args, passes, budget", [
+    ([], 1, 600_000),
+    (["--passes", "3"], 3, 1_800_000),
+    (["--passes", "3", "--budget", "7"], 3, 7),
+])
+def test_the_command_line_sets_passes_and_budget(tmp_path, monkeypatch, capsys, args, passes, budget):
+    seen = {}
+
+    def fake(path, recipe, entries, **options):
+        seen.update(passes=options["passes"], budget=options["budget"].limit)
+        return Report("3.0.1", [], entries=0, tokens=0, stopped=None)
+
+    monkeypatch.setattr(cli, "chat_model", lambda role: None)
+    monkeypatch.setattr(cli, "recipe_for", lambda *a: RECIPE)
+    monkeypatch.setattr(cli, "fetch", lambda cache: [])
+    monkeypatch.setattr(cli, "index", lambda notes, version: [])
+    monkeypatch.setattr(cli, "scan", fake)
+    assert cli.main(["scan", str(tmp_path), *args]) == 0
+    assert seen == {"passes": passes, "budget": budget}

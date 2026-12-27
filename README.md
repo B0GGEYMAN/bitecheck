@@ -46,11 +46,16 @@ bitecheck scan path/to/project
 ```
 
 Your pandas version is read from a `pandas==X` pin in `requirements*.txt` or `pyproject.toml`; pass
-`--pandas X` if there is none. `--budget N` caps the tokens (default 600,000). `--date YYYY-MM-DD`
+`--pandas X` if there is none. `--budget N` caps the tokens (default 600,000 for each pass). `--date YYYY-MM-DD`
 installs nothing uploaded after that day. The exit code is 2 when a scan stopped early.
 
 On an Apple Silicon Mac, old pandas versions may have no package for your chip. If a build fails that
 way, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` and run again (not tried by us).
+
+**One search can miss a bug that another finds.** In our runs two of six cases were found in only a third
+to a half of the searches. `bitecheck scan --passes 3 path/to/project` searches three times and tests whatever any
+search names; it costs about three times the search tokens. A name still has to pass the proof step
+before it is a warning.
 
 ## Test it
 
@@ -114,8 +119,8 @@ cases, with the cases older and newer than the model apart (it may remember the 
 Set `"checked": true` in a case's file after reading it; other cases are skipped. About 30% of projects
 are held out: `--sealed` scores those instead. **The last two methods spend your plan limit.**
 
-Unofficial first results (cases not yet read by a person): BiteCheck found 5 of 6 with one warning each,
-running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
+Unofficial first results (cases not yet read by a person): BiteCheck found 5 of 6 in one run and 4 of 6 in a
+later one (the search varies), running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
 
 ## Settings
 

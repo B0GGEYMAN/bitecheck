@@ -33,12 +33,22 @@ class Report:
     opened: list[str] = field(default_factory=list)  # every file the finder looked at
 
 
-def scan(project: Path, recipe: Recipe, entries: list[Entry], *, finder, writer, budget: Budget) -> Report:
+def scan(project: Path, recipe: Recipe, entries: list[Entry], *, finder, writer, budget: Budget,
+         passes: int = 1) -> Report:
     findings, opened, stopped = [], [], None
     try:
         if entries:
             image(recipe)  # an environment that cannot be built should cost no tokens
-        suspects = find(finder, budget, project, entries, recipe.pandas, opened=opened) if entries else []
+        suspects = []  # one search can miss what another names; the proof step weeds out the extra ones
+        for _ in range(passes if entries else 0):
+            try:
+                new = find(finder, budget, project, entries, recipe.pandas, opened=opened)
+            except (OverBudget, Unfinished, ModelFailed) as error:
+                if not suspects:
+                    raise
+                stopped = f"a search pass did not finish: {error}"
+                break
+            suspects += [one for one in new if not any(_same(one, earlier) for earlier in suspects)]
         for number, suspect in enumerate(suspects):
             try:
                 source = _source(project, suspect.file)
@@ -62,6 +72,12 @@ def scan(project: Path, recipe: Recipe, entries: list[Entry], *, finder, writer,
         stopped = str(error)
     newest = max((entry.version for entry in entries), key=Version, default="")
     return Report(recipe.pandas, findings, len(entries), budget.used, stopped, newest, opened)
+
+
+def _same(a: Suspect, b: Suspect) -> bool:
+    """One place, though two searches may write its function as `f` or as `Class.f()`."""
+    x, y = (f".{suspect.function.strip('` ').split('(')[0]}" for suspect in (a, b))
+    return (a.issue, a.file) == (b.issue, b.file) and (x.endswith(y) or y.endswith(x))
 
 
 def _source(project: Path, file: str) -> str | None:
