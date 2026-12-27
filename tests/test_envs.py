@@ -198,8 +198,10 @@ def built():
 def test_fixed_image_is_newer_than_the_date(tmp_path):
     recipe = Recipe("3.12", "3.0.1", (), "2026-03-24")
     fixed = fixed_image(recipe, image(recipe), "3.1.0")
+    for name in ("src", "out"):
+        (tmp_path / name).mkdir()
     r = run(fixed, ["python", "-c", "import pandas; print(pandas.__version__)"],
-            src=tmp_path, out=tmp_path, seconds=60)
+            src=tmp_path / "src", out=tmp_path / "out", seconds=60)
     assert r.log.strip() == "3.1.0"
     if proxy := os.environ.get("HTTPS_PROXY"):
         assert proxy not in docker("history", "--no-trunc", fixed) + docker("image", "inspect", fixed)

@@ -260,3 +260,27 @@ def test_read_output_takes_a_plain_name_only(tmp_path):
     (tmp_path / "secret").write_text("host file")
     for name in ("../secret", str(tmp_path / "secret"), "dir/f", "linkdir/hostname"):
         assert read_output(tmp_path / "out", name) is None, name
+
+
+def test_filling_the_disk_is_stopped(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox, "MAX_BYTES", 100_000_000)
+    code = "import time\nwith open('/out/big', 'wb') as f:\n    f.write(bytes(400_000_000))\ntime.sleep(40)"
+    result = py(tmp_path, code, seconds=60)
+    assert result.code == 137 and "too much to disk" in result.log
+    assert not containers(tmp_path)
+
+
+def test_directories_the_test_leaves_in_out_are_removed(tmp_path):
+    code = ("import os\nos.mkdir('/out/shut')\nopen('/out/shut/f', 'w').close()\nos.chmod('/out/shut', 0)\n"
+            "os.chdir('/out')\nfor _ in range(3000):\n    os.mkdir('d')\n    os.chdir('d')\n"
+            "open('/out/kept', 'w').write('x')")
+    assert py(tmp_path, code).code == 0
+    assert [path.name for path in (tmp_path / "out").iterdir()] == ["kept"]
+
+
+def test_a_colon_in_a_path_is_refused(tmp_path):
+    for name in ("a:b", "src", "out"):
+        (tmp_path / name).mkdir()
+    for src, out in (("a:b", "out"), ("src", "src")):
+        with pytest.raises(ValueError):
+            run("python:3.12-slim", ["true"], src=tmp_path / src, out=tmp_path / out, seconds=30)
