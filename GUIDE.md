@@ -152,9 +152,12 @@ python -m bitecheck.evaluate --method one_call --model-date 2026-01-01
 python -m bitecheck.evaluate --method first_version --model-date 2026-01-01
 ```
 
+About 30% of projects are held out until the method is settled: these commands skip them, and adding
+`--sealed` scores only them. If you see `no ... case is checked`, check a case in that group.
+
 `--model-date` only splits the table into cases older and newer than the model, which may remember the
-older ones. Use the release day of the model you run. `first_version` used about 1.1 million tokens for all
-six cases in our last one-search run. Results so far are in `experiments/scores.md`.
+older ones. Use the release day of the model you run. One-search scans of all six cases took about
+1.1 million tokens in our last run. Results so far are in `experiments/scores.md`.
 
 ## 10. Find more cases (optional)
 
