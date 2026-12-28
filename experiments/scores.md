@@ -43,7 +43,7 @@ Neither total is stable. Later runs (below) leave one doubt: for case 05 the fin
 About three times the tokens of one search. In case 08 the two warnings are on the same function under two
 issue numbers, and may be one defect; not checked. `range_histogram` in case 02 was not named this time.
 
-## Three searches, alternating wording (current code)
+## Three searches, alternating wording (medium effort)
 
 The finder's extra paragraph (see case 02 below) turned out to make case 05 less likely to be found, so
 searches now alternate: with it, without it, with it.
@@ -66,6 +66,24 @@ Searches that named the bug, all runs:
 |---|---|---|---|
 | 05 | 6 of 7 | 2 of 4 | 2 of 8 |
 | 11 | 1 of 3 | 0 of 1 | 2 of 8 |
+
+## One search at high effort (current default)
+
+| case | result | warnings | tokens |
+|---|---|---|---|
+| 02 | found | 1 | 463,610 |
+| 03 | found | 1 | 156,625 |
+| 05 | found | 1 | 127,817 |
+| 08 | found | 1 | 86,398 |
+| 11 | **missed** | 0 | 137,481 |
+| 13 | found | 2 | 151,302 |
+| **total** | **5 of 6** | 6 | 1,123,233 |
+
+One run. One search at medium effort found 4 of 6 for 784,513 tokens; three searches at medium found 5 of 6
+for about 2.5 million. Three searches at high effort were not run.
+
+The finder alone at high effort named case 11 in 4 of 4 searches and case 05 in 2 of 4. With this scan that
+makes 4 of 5 for case 11 and 3 of 5 for case 05, so one search can still miss a bug.
 
 ## Case 02
 
