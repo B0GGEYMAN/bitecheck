@@ -1,0 +1,155 @@
+pandas 3.0.1: 2 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 872 release-note entries, up to pandas 3.1.0. Tokens used: 963,890.
+
+PROVEN  src/pylife/stress/collective/load_collective.py: range_histogram  (GH 64825, fixed in 3.1.0)
+  Bug in concat raising `InvalidIndexError` when `keys` or the concatenated objects' index was an overlapping IntervalIndex (GH 64825)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from pylife.stress.collective.load_collective import LoadCollective
+
+
+def test_range_histogram_grouped_by_overlapping_intervals():
+    # The two classes (0, 2] and (1, 3] overlap.
+    load_classes = pd.IntervalIndex.from_tuples([(0, 2), (1, 3)])
+    index = pd.MultiIndex(
+        levels=[load_classes, pd.Index([0, 1])],
+        codes=[[0, 0, 1, 1], [0, 1, 0, 1]],
+        names=["load_class", "cycle_number"],
+    )
+    collective = pd.DataFrame(
+        {"from": [0.0, 0.0, 0.0, 0.0], "to": [0.5, 1.5, 2.5, 1.5]},
+        index=index,
+    )
+
+    histogram = (
+        LoadCollective(collective)
+        .range_histogram([0, 1, 2, 3], "cycle_number")
+        .to_pandas()
+    )
+
+    assert list(histogram.index.names) == ["load_class", "range"]
+    assert histogram.to_numpy().tolist() == [1, 1, 0, 0, 1, 1]
+    assert list(histogram.index.get_level_values("load_class")) == (
+        [pd.Interval(0, 2)] * 3 + [pd.Interval(1, 3)] * 3
+    )
+
+
+PROVEN  src/pylife/utils/histogram.py: rebin_histogram  (GH 64825, fixed in 3.1.0)
+  Bug in concat raising `InvalidIndexError` when `keys` or the concatenated objects' index was an overlapping IntervalIndex (GH 64825)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    a_bins = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0])
+    overlapping_b_bins = pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)])
+    histogram = pd.Series(
+        [2.0, 4.0, 6.0, 8.0],
+        index=pd.MultiIndex.from_product(
+            [a_bins, overlapping_b_bins], names=["a", "b"]
+        ),
+    )
+
+    target_b_bins = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0, 3.0])
+    binning = pd.MultiIndex.from_product([a_bins, target_b_bins], names=["a", "b"])
+
+    result = rebin_histogram(histogram, binning)
+
+    assert list(result.index.names) == ["a", "b"]
+
+    actual = {
+        (a.left, a.right, b.left, b.right): value
+        for (a, b), value in zip(result.index, result.tolist())
+    }
+    # The events of each overlapping bin are distributed linearly.
+    assert actual == {
+        (0.0, 1.0, 0.0, 1.0): 1.0,
+        (0.0, 1.0, 1.0, 2.0): 3.0,
+        (0.0, 1.0, 2.0, 3.0): 2.0,
+        (1.0, 2.0, 0.0, 1.0): 3.0,
+        (1.0, 2.0, 1.0, 2.0): 7.0,
+        (1.0, 2.0, 2.0, 3.0): 4.0,
+    }
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### src/pylife/stress/collective/load_collective.py :: range_histogram GH 64825: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from pylife.stress.collective.load_collective import LoadCollective
+
+
+def test_range_histogram_grouped_by_overlapping_intervals():
+    # The two classes (0, 2] and (1, 3] overlap.
+    load_classes = pd.IntervalIndex.from_tuples([(0, 2), (1, 3)])
+    index = pd.MultiIndex(
+        levels=[load_classes, pd.Index([0, 1])],
+        codes=[[0, 0, 1, 1], [0, 1, 0, 1]],
+        names=["load_class", "cycle_number"],
+    )
+    collective = pd.DataFrame(
+        {"from": [0.0, 0.0, 0.0, 0.0], "to": [0.5, 1.5, 2.5, 1.5]},
+        index=index,
+    )
+
+    histogram = (
+        LoadCollective(collective)
+        .range_histogram([0, 1, 2, 3], "cycle_number")
+        .to_pandas()
+    )
+
+    assert list(histogram.index.names) == ["load_class", "range"]
+    assert histogram.to_numpy().tolist() == [1, 1, 0, 0, 1, 1]
+    assert list(histogram.index.get_level_values("load_class")) == (
+        [pd.Interval(0, 2)] * 3 + [pd.Interval(1, 3)] * 3
+    )
+
+
+### src/pylife/utils/histogram.py :: rebin_histogram GH 64825: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    a_bins = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0])
+    overlapping_b_bins = pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)])
+    histogram = pd.Series(
+        [2.0, 4.0, 6.0, 8.0],
+        index=pd.MultiIndex.from_product(
+            [a_bins, overlapping_b_bins], names=["a", "b"]
+        ),
+    )
+
+    target_b_bins = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0, 3.0])
+    binning = pd.MultiIndex.from_product([a_bins, target_b_bins], names=["a", "b"])
+
+    result = rebin_histogram(histogram, binning)
+
+    assert list(result.index.names) == ["a", "b"]
+
+    actual = {
+        (a.left, a.right, b.left, b.right): value
+        for (a, b), value in zip(result.index, result.tolist())
+    }
+    # The events of each overlapping bin are distributed linearly.
+    assert actual == {
+        (0.0, 1.0, 0.0, 1.0): 1.0,
+        (0.0, 1.0, 1.0, 2.0): 3.0,
+        (0.0, 1.0, 2.0, 3.0): 2.0,
+        (1.0, 2.0, 0.0, 1.0): 3.0,
+        (1.0, 2.0, 1.0, 2.0): 7.0,
+        (1.0, 2.0, 2.0, 3.0): 4.0,
+    }
+
+
+each pass named:
+['64825 src/pylife/stress/collective/load_collective.py:range_histogram', '64825 src/pylife/utils/histogram.py:rebin_histogram']
+[]
+['64825 src/pylife/utils/histogram.py:rebin_histogram']

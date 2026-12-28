@@ -1,0 +1,89 @@
+pandas 2.1.1: 1 proven, 0 reproduced, 1 likely, 0 unknown
+Searched 342 release-note entries, up to pandas 2.2.2. Tokens used: 127,817.
+
+PROVEN  altair/utils/core.py: infer_vegalite_type_for_dfi_column  (GH 55069, fixed in 2.2.1)
+  Fixed bug in pandas.api.interchange.from_dataframe which was raising for Nullable integers (GH 55069)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integers():
+    data = pd.DataFrame({"x": pd.Series([1, 2, 3], dtype="Int64")})
+
+    attrs = parse_shorthand("x", data)
+
+    assert attrs == {"field": "x", "type": "quantitative"}
+
+
+Not confirmed (not warnings)
+- likely: doc/user_guide/transform/joinaggregate.rst: <module>  (GH 54611, fixed in 2.2.0): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### altair/utils/core.py :: infer_vegalite_type_for_dfi_column GH 55069: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integers():
+    data = pd.DataFrame({"x": pd.Series([1, 2, 3], dtype="Int64")})
+
+    attrs = parse_shorthand("x", data)
+
+    assert attrs == {"field": "x", "type": "quantitative"}
+
+
+### doc/user_guide/transform/joinaggregate.rst :: <module> GH 54611: likely, it does not run your code
+import re
+import textwrap
+from pathlib import Path
+
+from altair.utils.execeval import eval_block
+
+DOC = (
+    Path(__file__).resolve().parent
+    / "doc"
+    / "user_guide"
+    / "transform"
+    / "joinaggregate.rst"
+)
+
+
+def _repr_blocks(text):
+    """Return the source of each ``altair-plot`` block with ``:output: repr``."""
+    pattern = re.compile(
+        r"^\.\. altair-plot::[ \t]*\n((?:[ \t]+\S.*\n?|[ \t]*\n)+)", re.MULTILINE
+    )
+    blocks = []
+    for match in pattern.finditer(text):
+        body = textwrap.dedent(match.group(1))
+        if ":output: repr" not in body:
+            continue
+        lines = [
+            line for line in body.splitlines() if not re.match(r":\w[\w-]*:", line)
+        ]
+        blocks.append("\n".join(lines).strip() + "\n")
+    return blocks
+
+
+def test_joinaggregate_guide_keeps_original_row_order():
+    # The guide's pandas equivalent of a join aggregate must give back the
+    # original dataset, in its original order, with the aggregate added.
+    blocks = _repr_blocks(DOC.read_text(encoding="utf-8"))
+    assert len(blocks) >= 2
+
+    namespace = {}
+    results = [eval_block(block, namespace) for block in blocks]
+    original, joined = results[0], results[-1]
+
+    expected = list(zip(original["label"], original["value"]))
+    actual = list(zip(joined["label"], joined["value"]))
+    assert actual == expected
+
+
+each pass named:
+['55069 altair/utils/core.py:infer_vegalite_type_for_dfi_column', '54611 doc/user_guide/transform/joinaggregate.rst:<module>']

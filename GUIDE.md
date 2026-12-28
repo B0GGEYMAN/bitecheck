@@ -22,7 +22,7 @@ error). Get Docker at https://docs.docker.com/get-docker/. On Ubuntu or Debian y
 ## 2. Install
 
 ```bash
-unzip bitecheck-complete.zip && cd bitecheck
+git clone https://github.com/B0GGEYMAN/bitecheck.git && cd bitecheck
 ```
 ```bash
 python3 -m venv .venv && source .venv/bin/activate

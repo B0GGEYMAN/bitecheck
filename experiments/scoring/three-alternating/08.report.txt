@@ -1,0 +1,92 @@
+pandas 0.23.4: 1 proven, 0 reproduced, 1 likely, 0 unknown
+Searched 510 release-note entries, up to pandas 0.24.0. Tokens used: 215,805.
+
+PROVEN  htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream  (GH 22256, fixed in 0.24.0)
+  read_csv will correctly parse timezone-aware datetimes (GH 22256)
+  fails here, passes on the fixed version
+
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_keeps_timezone_aware_timestamps():
+    text = (
+        "2008-02-07 11:20,1141.00,\r\n"
+        "2008-02-07 11:30,1142.01,MISS\r\n"
+        "2008-02-07 11:40,1154.02,\r\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.FixedOffset(120))
+
+    # The buggy read_csv converts the timestamps to UTC and drops the offset,
+    # giving naive values such as 2008-02-07T09:20:00.
+    assert [x.isoformat() for x in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+Not confirmed (not warnings)
+- likely: htimeseries/htimeseries.py: TimeseriesRecordsReader._read_two_columns_from_stream  (GH 22256, fixed in 0.24.0): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_three_columns_from_stream GH 22256: proven, fails here, passes on the fixed version
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_keeps_timezone_aware_timestamps():
+    text = (
+        "2008-02-07 11:20,1141.00,\r\n"
+        "2008-02-07 11:30,1142.01,MISS\r\n"
+        "2008-02-07 11:40,1154.02,\r\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.FixedOffset(120))
+
+    # The buggy read_csv converts the timestamps to UTC and drops the offset,
+    # giving naive values such as 2008-02-07T09:20:00.
+    assert [x.isoformat() for x in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_two_columns_from_stream GH 22256: likely, it does not run your code
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_time_series_keeps_timezone_of_timestamps():
+    text = (
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.FixedOffset(120))
+
+    # With the bug, the timestamps are silently converted to UTC and become naive
+    assert [timestamp.isoformat() for timestamp in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+each pass named:
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+[]

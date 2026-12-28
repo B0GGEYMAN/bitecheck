@@ -1,0 +1,129 @@
+pandas 0.23.4: 1 proven, 0 reproduced, 2 likely, 0 unknown
+Searched 510 release-note entries, up to pandas 0.24.0. Tokens used: 86,398.
+
+PROVEN  htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream  (GH 22256, fixed in 0.24.0)
+  read_csv will correctly parse timezone-aware datetimes (GH 22256)
+  fails here, passes on the fixed version
+
+import datetime as dt
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_timeseries_keeps_timezone_of_timestamps():
+    f = StringIO(
+        "Unit=mm\n"
+        "Timezone=EET (UTC+0200)\n"
+        "\n"
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    index = HTimeseries(f).data.index
+
+    # Each timestamp must keep the wall clock time of the file and carry the
+    # UTC offset specified in the file's header.
+    result = [(ts.strftime("%Y-%m-%d %H:%M"), ts.utcoffset()) for ts in index]
+    offset = dt.timedelta(hours=2)
+    assert result == [
+        ("2008-02-07 11:20", offset),
+        ("2008-02-07 11:30", offset),
+        ("2008-02-07 11:40", offset),
+    ]
+
+
+Not confirmed (not warnings)
+- likely: htimeseries/htimeseries.py: TimeseriesRecordsReader._read_two_columns_from_stream  (GH 22256, fixed in 0.24.0): it does not run your code
+- likely: htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream  (GH 17697, fixed in 0.24.0): your version lacks what it uses
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_three_columns_from_stream GH 22256: proven, fails here, passes on the fixed version
+import datetime as dt
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_timeseries_keeps_timezone_of_timestamps():
+    f = StringIO(
+        "Unit=mm\n"
+        "Timezone=EET (UTC+0200)\n"
+        "\n"
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    index = HTimeseries(f).data.index
+
+    # Each timestamp must keep the wall clock time of the file and carry the
+    # UTC offset specified in the file's header.
+    result = [(ts.strftime("%Y-%m-%d %H:%M"), ts.utcoffset()) for ts in index]
+    offset = dt.timedelta(hours=2)
+    assert result == [
+        ("2008-02-07 11:20", offset),
+        ("2008-02-07 11:30", offset),
+        ("2008-02-07 11:40", offset),
+    ]
+
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_two_columns_from_stream GH 22256: likely, it does not run your code
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_reading_file_keeps_timestamps_timezone_aware():
+    contents = (
+        "Unit=mm\n"
+        "Timezone=EET (UTC+0200)\n"
+        "\n"
+        "2008-02-07 11:20,1141.00,A\n"
+        "2008-02-07 11:30,1142.01,B\n"
+        "2008-02-07 11:40,1154.02,C\n"
+    )
+
+    ts = HTimeseries(StringIO(contents))
+
+    # With the pandas bug, the timestamps are silently converted to naive UTC.
+    assert [d.isoformat() for d in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_three_columns_from_stream GH 17697: likely, your version lacks what it uses
+from io import StringIO
+
+import pandas as pd
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_with_utc_offset_keep_their_instant():
+    # The offset in the records matches the time series' time zone, so the
+    # wall clock time must be kept, i.e. 11:20+0200 is 09:20 UTC.
+    data = StringIO(
+        "2008-02-07 11:20+0200,1141.0,\n"
+        "2008-02-07 11:30+0200,1142.0,\n"
+        "2008-02-07 11:40+0200,1143.0,\n"
+    )
+
+    ts = HTimeseries(
+        data, format=HTimeseries.TEXT, default_tzinfo=pytz.FixedOffset(120)
+    )
+
+    assert list(ts.data.index) == [
+        pd.Timestamp("2008-02-07 09:20", tz="UTC"),
+        pd.Timestamp("2008-02-07 09:30", tz="UTC"),
+        pd.Timestamp("2008-02-07 09:40", tz="UTC"),
+    ]
+
+
+each pass named:
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream', '17697 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream']

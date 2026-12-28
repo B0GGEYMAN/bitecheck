@@ -1,0 +1,162 @@
+pandas 0.23.4: 2 proven, 0 reproduced, 1 likely, 0 unknown
+Searched 510 release-note entries, up to pandas 0.24.0. Tokens used: 216,893.
+
+PROVEN  htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream  (GH 22256, fixed in 0.24.0)
+  read_csv will correctly parse timezone-aware datetimes (GH 22256)
+  fails here, passes on the fixed version
+
+import datetime as dt
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_their_timezone_when_read():
+    source = StringIO(
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    ts = HTimeseries(source, default_tzinfo=pytz.FixedOffset(120))
+
+    index = ts.data.index
+    # The local (wall clock) times must be those in the file, not shifted to UTC
+    assert [x.strftime("%Y-%m-%d %H:%M") for x in index] == [
+        "2008-02-07 11:20",
+        "2008-02-07 11:30",
+        "2008-02-07 11:40",
+    ]
+    # ... and the timestamps must be aware, with the requested UTC offset
+    assert [x.utcoffset() for x in index] == [dt.timedelta(hours=2)] * 3
+
+
+PROVEN  htimeseries/htimeseries.py: _read_three_columns_from_stream  (GH 17697, fixed in 0.24.0)
+  Previously, parsing datetime strings with UTC offsets with to_datetime or DatetimeIndex would automatically convert the datetime to UTC without timezone localization. This is inconsistent from parsing the same datetime string with Timestamp which would preserve the UTC offset in the `tz` attribute. Now, to_datetime preserves the UTC offset in the `tz` attribute when all the datetime strings have the same UTC offset (GH 17697, GH 11736, GH 22457)
+  fails here, passes on the fixed version
+
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_with_utc_offset_keep_their_wall_clock_time():
+    # All timestamps have the same UTC offset. The reader parses each one and
+    # then sets the time series' tzinfo on it, so the time of day written in the
+    # file must be preserved rather than silently shifted to UTC.
+    text = (
+        "2020-01-01 10:00+02:00,1.5,\r\n"
+        "2020-01-01 11:00+02:00,2.5,\r\n"
+        "2020-01-01 12:00+02:00,3.5,\r\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.utc)
+
+    result = [x.strftime("%Y-%m-%d %H:%M") for x in ts.data.index]
+    assert result == [
+        "2020-01-01 10:00",
+        "2020-01-01 11:00",
+        "2020-01-01 12:00",
+    ]
+
+
+Not confirmed (not warnings)
+- likely: htimeseries/htimeseries.py: TimeseriesRecordsReader._read_two_columns_from_stream  (GH 22256, fixed in 0.24.0): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_three_columns_from_stream GH 22256: proven, fails here, passes on the fixed version
+import datetime as dt
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_their_timezone_when_read():
+    source = StringIO(
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    ts = HTimeseries(source, default_tzinfo=pytz.FixedOffset(120))
+
+    index = ts.data.index
+    # The local (wall clock) times must be those in the file, not shifted to UTC
+    assert [x.strftime("%Y-%m-%d %H:%M") for x in index] == [
+        "2008-02-07 11:20",
+        "2008-02-07 11:30",
+        "2008-02-07 11:40",
+    ]
+    # ... and the timestamps must be aware, with the requested UTC offset
+    assert [x.utcoffset() for x in index] == [dt.timedelta(hours=2)] * 3
+
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_two_columns_from_stream GH 22256: likely, it does not run your code
+import datetime as dt
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+from htimeseries.timezone_utils import TzinfoFromString
+
+
+def test_reading_time_series_keeps_timezone_aware_timestamps():
+    data = StringIO(
+        "2014-01-01 08:00,11,\r\n"
+        "2014-01-02 08:00,12,\r\n"
+        "2014-01-03 08:00,13,FLAG\r\n"
+    )
+
+    ts = HTimeseries(data, default_tzinfo=TzinfoFromString("EET (UTC+0200)"))
+
+    # The index must hold the local time together with its UTC offset, rather
+    # than a naive timestamp silently converted to UTC.
+    result = [
+        (x.strftime("%Y-%m-%d %H:%M"), x.utcoffset()) for x in ts.data.index
+    ]
+    offset = dt.timedelta(hours=2)
+    assert result == [
+        ("2014-01-01 08:00", offset),
+        ("2014-01-02 08:00", offset),
+        ("2014-01-03 08:00", offset),
+    ]
+
+
+### htimeseries/htimeseries.py :: _read_three_columns_from_stream GH 17697: proven, fails here, passes on the fixed version
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_with_utc_offset_keep_their_wall_clock_time():
+    # All timestamps have the same UTC offset. The reader parses each one and
+    # then sets the time series' tzinfo on it, so the time of day written in the
+    # file must be preserved rather than silently shifted to UTC.
+    text = (
+        "2020-01-01 10:00+02:00,1.5,\r\n"
+        "2020-01-01 11:00+02:00,2.5,\r\n"
+        "2020-01-01 12:00+02:00,3.5,\r\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.utc)
+
+    result = [x.strftime("%Y-%m-%d %H:%M") for x in ts.data.index]
+    assert result == [
+        "2020-01-01 10:00",
+        "2020-01-01 11:00",
+        "2020-01-01 12:00",
+    ]
+
+
+each pass named:
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+['22256 htimeseries/htimeseries.py:_read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:_read_two_columns_from_stream', '17697 htimeseries/htimeseries.py:_read_three_columns_from_stream']

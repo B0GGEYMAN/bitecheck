@@ -1,0 +1,9 @@
+pandas 2.1.1: 0 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 342 release-note entries, up to pandas 2.2.2. Tokens used: 350,749.
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+each pass named:
+[]
+[]
+[]

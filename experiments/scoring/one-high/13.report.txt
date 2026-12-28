@@ -1,0 +1,316 @@
+pandas 1.1.3: 2 proven, 0 reproduced, 2 likely, 0 unknown
+Searched 346 release-note entries, up to pandas 1.2.0. Tokens used: 151,302.
+
+PROVEN  lib_materialize/datamart_materialize/stata.py: stata_to_csv  (GH 37280, fixed in 1.1.4)
+  Fixed regression in StataReader which required `chunksize` to be manually set when using an iterator to read a dataset (GH 37280)
+  fails here, passes on the fixed version
+
+import io
+import os
+import sys
+
+import pandas
+
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib_materialize'),
+)
+
+from datamart_materialize.stata import stata_to_csv  # noqa: E402
+
+
+def test_stata_to_csv_converts_all_rows(tmp_path):
+    source = str(tmp_path / 'data.dta')
+    pandas.DataFrame({
+        'name': ['alice', 'bob', 'carol'],
+        'number': [1, 2, 3],
+        'value': [0.5, 1.5, 2.5],
+    }).to_stata(source, write_index=False)
+
+    dest = io.StringIO(newline='')
+    stata_to_csv(source, dest)
+
+    assert dest.getvalue().splitlines() == [
+        'name,number,value',
+        'alice,1,0.5',
+        'bob,2,1.5',
+        'carol,3,2.5',
+    ]
+
+
+PROVEN  lib_augmentation/datamart_augmentation/augmentation.py: set_data_index  (GH 31364, fixed in 1.2.0)
+  Bug in to_numeric where float precision was incorrect (GH 31364)
+  fails here, passes on the fixed version
+
+import glob
+import os
+import sys
+
+import pandas as pd
+
+# Make the in-repo libraries importable even if they are not installed
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+for _path in sorted(glob.glob(os.path.join(_ROOT, 'lib_*'))):
+    if os.path.isdir(_path) and _path not in sys.path:
+        sys.path.append(_path)
+
+from datamart_augmentation.augmentation import set_data_index
+from datamart_materialize import types
+
+
+def test_set_data_index_parses_decimal_strings_exactly():
+    # Join columns are read from CSV as strings, then converted to numbers by
+    # set_data_index(). The column is declared as integer but has decimal
+    # values, so it can't be downcast and should keep full float64 precision.
+    strings = ['%d.%03d' % divmod(i, 1000) for i in range(1001, 5000)]
+    data = pd.DataFrame({
+        'key': strings,
+        'value': ['v%d' % i for i in range(len(strings))],
+    })
+    metadata = [
+        {
+            'name': 'key',
+            'structural_type': types.INTEGER,
+            'semantic_types': [],
+        },
+        {
+            'name': 'value',
+            'structural_type': types.TEXT,
+            'semantic_types': [],
+        },
+    ]
+
+    result = set_data_index(data, [0], metadata)
+
+    actual = [float(v) for v in result.index]
+    assert len(actual) == len(strings)
+    wrong = [
+        (s, v) for s, v in zip(strings, actual)
+        if v != float(s)
+    ]
+    assert wrong == [], (
+        "%d join keys were converted imprecisely" % len(wrong)
+    )
+
+
+Not confirmed (not warnings)
+- likely: lib_augmentation/datamart_augmentation/augmentation.py: _tree_nearest  (GH 31364, fixed in 1.2.0): it does not run your code
+- likely: lib_augmentation/datamart_augmentation/augmentation.py: join  (GH 37220, fixed in 1.1.4): stand-ins: imports types.SimpleNamespace, SimpleNamespace
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### lib_materialize/datamart_materialize/stata.py :: stata_to_csv GH 37280: proven, fails here, passes on the fixed version
+import io
+import os
+import sys
+
+import pandas
+
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib_materialize'),
+)
+
+from datamart_materialize.stata import stata_to_csv  # noqa: E402
+
+
+def test_stata_to_csv_converts_all_rows(tmp_path):
+    source = str(tmp_path / 'data.dta')
+    pandas.DataFrame({
+        'name': ['alice', 'bob', 'carol'],
+        'number': [1, 2, 3],
+        'value': [0.5, 1.5, 2.5],
+    }).to_stata(source, write_index=False)
+
+    dest = io.StringIO(newline='')
+    stata_to_csv(source, dest)
+
+    assert dest.getvalue().splitlines() == [
+        'name,number,value',
+        'alice,1,0.5',
+        'bob,2,1.5',
+        'carol,3,2.5',
+    ]
+
+
+### lib_augmentation/datamart_augmentation/augmentation.py :: set_data_index GH 31364: proven, fails here, passes on the fixed version
+import glob
+import os
+import sys
+
+import pandas as pd
+
+# Make the in-repo libraries importable even if they are not installed
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+for _path in sorted(glob.glob(os.path.join(_ROOT, 'lib_*'))):
+    if os.path.isdir(_path) and _path not in sys.path:
+        sys.path.append(_path)
+
+from datamart_augmentation.augmentation import set_data_index
+from datamart_materialize import types
+
+
+def test_set_data_index_parses_decimal_strings_exactly():
+    # Join columns are read from CSV as strings, then converted to numbers by
+    # set_data_index(). The column is declared as integer but has decimal
+    # values, so it can't be downcast and should keep full float64 precision.
+    strings = ['%d.%03d' % divmod(i, 1000) for i in range(1001, 5000)]
+    data = pd.DataFrame({
+        'key': strings,
+        'value': ['v%d' % i for i in range(len(strings))],
+    })
+    metadata = [
+        {
+            'name': 'key',
+            'structural_type': types.INTEGER,
+            'semantic_types': [],
+        },
+        {
+            'name': 'value',
+            'structural_type': types.TEXT,
+            'semantic_types': [],
+        },
+    ]
+
+    result = set_data_index(data, [0], metadata)
+
+    actual = [float(v) for v in result.index]
+    assert len(actual) == len(strings)
+    wrong = [
+        (s, v) for s, v in zip(strings, actual)
+        if v != float(s)
+    ]
+    assert wrong == [], (
+        "%d join keys were converted imprecisely" % len(wrong)
+    )
+
+
+### lib_augmentation/datamart_augmentation/augmentation.py :: _tree_nearest GH 31364: likely, it does not run your code
+import os
+import sys
+
+import pandas as pd
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+for _lib in ('lib_augmentation', 'lib_materialize', 'lib_profiler'):
+    _path = os.path.join(_ROOT, _lib)
+    if os.path.isdir(_path):
+        sys.path.append(_path)
+
+from datamart_augmentation.augmentation import set_data_index
+from datamart_materialize import types
+
+
+def test_set_data_index_parses_numbers_exactly():
+    # Join columns are read as strings, then converted by set_data_index().
+    # A mostly-integer column can hold stray decimal values; those can't be
+    # downcast to integers, so they are kept as 64-bit floats and should be
+    # the closest floats to the original text.
+    strings = [
+        '243.164',
+        '245.968',
+        '249.585',
+        '259.745',
+        '265.742',
+        '272.567',
+        '279.196',
+        '280.366',
+        '296.983',
+    ]
+    data = pd.DataFrame({
+        'key': strings,
+        'value': ['v%d' % i for i in range(len(strings))],
+    })
+    metadata = [
+        {
+            'name': 'key',
+            'structural_type': types.INTEGER,
+            'semantic_types': [],
+        },
+        {
+            'name': 'value',
+            'structural_type': types.TEXT,
+            'semantic_types': [],
+        },
+    ]
+
+    result = set_data_index(data, [0], metadata, drop=False)
+
+    assert [float(v) for v in result.index] == [float(s) for s in strings]
+
+
+### lib_augmentation/datamart_augmentation/augmentation.py :: join GH 37220: likely, stand-ins: imports types.SimpleNamespace, SimpleNamespace
+import csv
+import io
+from types import SimpleNamespace
+
+from datamart_augmentation.augmentation import join
+from datamart_materialize import types
+
+
+def _column(name, structural_type):
+    return {
+        'name': name,
+        'structural_type': structural_type,
+        'semantic_types': [],
+    }
+
+
+def test_join_two_columns_with_missing_key_in_augment_data(tmp_path):
+    # The companion data is sorted, but its first row has a missing join key.
+    # That row can't match anything, and must not affect the other rows.
+    augment_path = tmp_path / 'augment.csv'
+    augment_path.write_text(
+        'a,b,value\n'
+        ',5,99\n'
+        '1,10,100\n'
+        '2,20,200\n'
+        '3,30,300\n'
+    )
+    original = io.StringIO(
+        'k1,k2,label\n'
+        '1,10,one\n'
+        '2,20,two\n'
+        '3,30,three\n'
+    )
+    output_path = tmp_path / 'output.csv'
+    writer = SimpleNamespace(
+        open_file=lambda mode: open(str(output_path), mode, newline=''),
+    )
+
+    join(
+        original,
+        str(augment_path),
+        {
+            'columns': [
+                _column('k1', types.FLOAT),
+                _column('k2', types.FLOAT),
+                _column('label', types.TEXT),
+            ],
+        },
+        {
+            'columns': [
+                _column('a', types.FLOAT),
+                _column('b', types.FLOAT),
+                _column('value', types.FLOAT),
+            ],
+        },
+        writer,
+        [[0], [1]],
+        [[0], [1]],
+        how='left',
+        agg_functions={'value': 'first'},
+    )
+
+    with open(str(output_path), newline='') as fp:
+        rows = list(csv.DictReader(fp))
+
+    result = [
+        (row['label'], float(row['value']) if row['value'] else None)
+        for row in rows
+    ]
+    assert result == [('one', 100.0), ('two', 200.0), ('three', 300.0)]
+
+
+each pass named:
+['37280 lib_materialize/datamart_materialize/stata.py:stata_to_csv', '31364 lib_augmentation/datamart_augmentation/augmentation.py:set_data_index', '31364 lib_augmentation/datamart_augmentation/augmentation.py:_tree_nearest', '37220 lib_augmentation/datamart_augmentation/augmentation.py:join']

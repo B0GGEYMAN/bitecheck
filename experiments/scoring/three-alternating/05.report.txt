@@ -1,0 +1,40 @@
+pandas 2.1.1: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 342 release-note entries, up to pandas 2.2.2. Tokens used: 353,532.
+
+PROVEN  altair/utils/core.py: parse_shorthand  (GH 55069, fixed in 2.2.1)
+  Fixed bug in pandas.api.interchange.from_dataframe which was raising for Nullable integers (GH 55069)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integers():
+    data = pd.DataFrame({"x": pd.Series([1, 2, 3], dtype="Int64")})
+
+    result = parse_shorthand("x", data)
+
+    assert result == {"field": "x", "type": "quantitative"}
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### altair/utils/core.py :: parse_shorthand GH 55069: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integers():
+    data = pd.DataFrame({"x": pd.Series([1, 2, 3], dtype="Int64")})
+
+    result = parse_shorthand("x", data)
+
+    assert result == {"field": "x", "type": "quantitative"}
+
+
+each pass named:
+[]
+[]
+['55069 altair/utils/core.py:parse_shorthand']

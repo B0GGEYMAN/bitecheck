@@ -1,0 +1,98 @@
+pandas 3.0.1: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 872 release-note entries, up to pandas 3.1.0. Tokens used: 839,177.
+
+PROVEN  src/pylife/utils/histogram.py: rebin_histogram  (GH 64825, fixed in 3.1.0)
+  Bug in concat raising `InvalidIndexError` when `keys` or the concatenated objects' index was an overlapping IntervalIndex (GH 64825)
+  fails here, passes on the fixed version
+
+import pandas as pd
+import pytest
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    from_bins = pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)])
+    # The bins of the second dimension overlap between 1.0 and 2.0
+    to_bins = pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)])
+
+    index = pd.MultiIndex(
+        levels=[from_bins, to_bins],
+        codes=[[0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1]],
+        names=["from", "to"],
+    )
+    histogram = pd.Series([2.0, 4.0, 6.0, 8.0, 10.0, 12.0], index=index)
+
+    result = rebin_histogram(histogram, 3)
+
+    assert list(result.index.names) == ["from", "to"]
+
+    actual = {
+        (fr.left, fr.right, to.left, to.right): value
+        for (fr, to), value in zip(result.index, result.to_numpy())
+    }
+    expected = {
+        (0.0, 1.0, 0.0, 1.0): 1.0,
+        (0.0, 1.0, 1.0, 2.0): 3.0,
+        (0.0, 1.0, 2.0, 3.0): 2.0,
+        (1.0, 2.0, 0.0, 1.0): 3.0,
+        (1.0, 2.0, 1.0, 2.0): 7.0,
+        (1.0, 2.0, 2.0, 3.0): 4.0,
+        (2.0, 3.0, 0.0, 1.0): 5.0,
+        (2.0, 3.0, 1.0, 2.0): 11.0,
+        (2.0, 3.0, 2.0, 3.0): 6.0,
+    }
+
+    assert len(result) == len(expected)
+    assert actual == pytest.approx(expected)
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### src/pylife/utils/histogram.py :: rebin_histogram GH 64825: proven, fails here, passes on the fixed version
+import pandas as pd
+import pytest
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    from_bins = pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)])
+    # The bins of the second dimension overlap between 1.0 and 2.0
+    to_bins = pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)])
+
+    index = pd.MultiIndex(
+        levels=[from_bins, to_bins],
+        codes=[[0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1]],
+        names=["from", "to"],
+    )
+    histogram = pd.Series([2.0, 4.0, 6.0, 8.0, 10.0, 12.0], index=index)
+
+    result = rebin_histogram(histogram, 3)
+
+    assert list(result.index.names) == ["from", "to"]
+
+    actual = {
+        (fr.left, fr.right, to.left, to.right): value
+        for (fr, to), value in zip(result.index, result.to_numpy())
+    }
+    expected = {
+        (0.0, 1.0, 0.0, 1.0): 1.0,
+        (0.0, 1.0, 1.0, 2.0): 3.0,
+        (0.0, 1.0, 2.0, 3.0): 2.0,
+        (1.0, 2.0, 0.0, 1.0): 3.0,
+        (1.0, 2.0, 1.0, 2.0): 7.0,
+        (1.0, 2.0, 2.0, 3.0): 4.0,
+        (2.0, 3.0, 0.0, 1.0): 5.0,
+        (2.0, 3.0, 1.0, 2.0): 11.0,
+        (2.0, 3.0, 2.0, 3.0): 6.0,
+    }
+
+    assert len(result) == len(expected)
+    assert actual == pytest.approx(expected)
+
+
+each pass named:
+['64825 src/pylife/utils/histogram.py:rebin_histogram']
+['64825 src/pylife/utils/histogram.py:rebin_histogram']
+['64825 src/pylife/utils/histogram.py:rebin_histogram']

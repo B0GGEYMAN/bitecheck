@@ -1,0 +1,175 @@
+pandas 1.3.0: 2 proven, 0 reproduced, 2 likely, 0 unknown
+Searched 462 release-note entries, up to pandas 1.4.0. Tokens used: 498,235.
+
+PROVEN  skfda/representation/grid.py: FDataGrid.__getitem__  (GH 42430, fixed in 1.3.2)
+  1D slices over extension types turn into N-dimensional slices over ExtensionArrays (GH 42430)
+  fails here, passes on the fixed version
+
+import numpy as np
+import pandas as pd
+
+from skfda import FDataGrid
+
+
+def test_dataframe_row_slice_selects_fdatagrid_samples():
+    values = np.arange(20, dtype=float).reshape(4, 5)
+    grid_points = np.linspace(0, 1, 5)
+    fd = FDataGrid(values, grid_points)
+
+    frame = pd.DataFrame({"function": fd})
+
+    # Row slicing must reach FDataGrid.__getitem__ as a 1D slice over samples,
+    # so the resulting FDataGrid holds just the selected samples.
+    result = frame.iloc[1:3]["function"].array
+
+    assert isinstance(result, FDataGrid)
+    assert result.n_samples == 2
+    assert len(result.sample_names) == 2
+    np.testing.assert_array_equal(result.data_matrix[..., 0], values[1:3])
+    np.testing.assert_array_equal(result.grid_points[0], grid_points)
+
+
+PROVEN  skfda/representation/basis/_fdatabasis.py: FDataBasis.__getitem__  (GH 42430, fixed in 1.3.2)
+  1D slices over extension types turn into N-dimensional slices over ExtensionArrays (GH 42430)
+  fails here, passes on the fixed version
+
+import numpy as np
+import pandas as pd
+
+from skfda.representation.basis import FDataBasis, Monomial
+
+
+def test_row_slice_of_dataframe_with_fdatabasis_column():
+    coefficients = np.array([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+        [7.0, 8.0, 9.0],
+        [10.0, 11.0, 12.0],
+    ])
+    fd = FDataBasis(Monomial(n_basis=3), coefficients)
+    frame = pd.Series(fd).to_frame("fd")
+
+    # Row slicing must reach FDataBasis.__getitem__ as a plain 1D slice.
+    # With the bug it receives (Ellipsis, slice), which slices the basis
+    # coefficients instead of the samples.
+    result = frame.iloc[1:3]["fd"].array
+
+    assert isinstance(result, FDataBasis)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(result.coefficients, coefficients[1:3])
+    assert result.equals(fd[1:3])
+
+
+Not confirmed (not warnings)
+- likely: tests/test_pandas_fdatagrid.py: TestGetitem  (GH 42430, fixed in 1.3.2): it does not run your code
+- likely: tests/test_pandas_fdatabasis.py: TestGetitem  (GH 42430, fixed in 1.3.2): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### skfda/representation/grid.py :: FDataGrid.__getitem__ GH 42430: proven, fails here, passes on the fixed version
+import numpy as np
+import pandas as pd
+
+from skfda import FDataGrid
+
+
+def test_dataframe_row_slice_selects_fdatagrid_samples():
+    values = np.arange(20, dtype=float).reshape(4, 5)
+    grid_points = np.linspace(0, 1, 5)
+    fd = FDataGrid(values, grid_points)
+
+    frame = pd.DataFrame({"function": fd})
+
+    # Row slicing must reach FDataGrid.__getitem__ as a 1D slice over samples,
+    # so the resulting FDataGrid holds just the selected samples.
+    result = frame.iloc[1:3]["function"].array
+
+    assert isinstance(result, FDataGrid)
+    assert result.n_samples == 2
+    assert len(result.sample_names) == 2
+    np.testing.assert_array_equal(result.data_matrix[..., 0], values[1:3])
+    np.testing.assert_array_equal(result.grid_points[0], grid_points)
+
+
+### skfda/representation/basis/_fdatabasis.py :: FDataBasis.__getitem__ GH 42430: proven, fails here, passes on the fixed version
+import numpy as np
+import pandas as pd
+
+from skfda.representation.basis import FDataBasis, Monomial
+
+
+def test_row_slice_of_dataframe_with_fdatabasis_column():
+    coefficients = np.array([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+        [7.0, 8.0, 9.0],
+        [10.0, 11.0, 12.0],
+    ])
+    fd = FDataBasis(Monomial(n_basis=3), coefficients)
+    frame = pd.Series(fd).to_frame("fd")
+
+    # Row slicing must reach FDataBasis.__getitem__ as a plain 1D slice.
+    # With the bug it receives (Ellipsis, slice), which slices the basis
+    # coefficients instead of the samples.
+    result = frame.iloc[1:3]["fd"].array
+
+    assert isinstance(result, FDataBasis)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(result.coefficients, coefficients[1:3])
+    assert result.equals(fd[1:3])
+
+
+### tests/test_pandas_fdatagrid.py :: TestGetitem GH 42430: likely, it does not run your code
+import numpy as np
+import pandas as pd
+
+import skfda
+
+
+def test_dataframe_row_slice_of_fdatagrid_column():
+    data_matrix = np.arange(5 * 10, dtype=float).reshape(5, 10)
+    fd = skfda.FDataGrid(data_matrix, grid_points=np.arange(10))
+
+    df = pd.DataFrame({"f": fd})
+
+    # Slicing rows has to be a 1D slice over the samples of the FDataGrid.
+    result = df.iloc[1:3]["f"].array
+
+    assert isinstance(result, skfda.FDataGrid)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(
+        result.data_matrix,
+        data_matrix[1:3].reshape(2, 10, 1),
+    )
+    np.testing.assert_array_equal(result.grid_points[0], np.arange(10))
+
+
+### tests/test_pandas_fdatabasis.py :: TestGetitem GH 42430: likely, it does not run your code
+import numpy as np
+import pandas as pd
+
+import skfda
+from skfda.representation.basis import Monomial
+
+
+def test_dataframe_row_slice_keeps_whole_fdatabasis_samples():
+    coefficients = np.arange(20, dtype=float).reshape(4, 5)
+    fd = skfda.FDataBasis(
+        basis=Monomial(n_basis=5),
+        coefficients=coefficients,
+    )
+    df = pd.DataFrame({"f": fd})
+
+    # Slicing rows must select samples of the functional data object,
+    # and never slice along the basis coefficients.
+    result = df.iloc[1:3]["f"].array
+
+    assert isinstance(result, skfda.FDataBasis)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(result.coefficients, coefficients[1:3])
+
+
+each pass named:
+['42430 skfda/representation/grid.py:FDataGrid.__getitem__', '42430 skfda/representation/basis/_fdatabasis.py:FDataBasis.__getitem__']
+['42430 skfda/representation/grid.py:FDataGrid.__getitem__', '42430 skfda/representation/basis/_fdatabasis.py:FDataBasis.__getitem__']
+['42430 skfda/representation/grid.py:FDataGrid.__getitem__', '42430 skfda/representation/basis/_fdatabasis.py:FDataBasis.__getitem__', '42430 tests/test_pandas_fdatagrid.py:TestGetitem', '42430 tests/test_pandas_fdatabasis.py:TestGetitem']

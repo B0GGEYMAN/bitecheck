@@ -23,7 +23,7 @@ New here? [GUIDE.md](GUIDE.md) walks through setup, running and testing step by 
 On macOS or Linux (on Windows use WSL2: the sandbox needs Linux file calls). Start Docker first.
 
 ```bash
-unzip bitecheck-complete.zip && cd bitecheck
+git clone https://github.com/B0GGEYMAN/bitecheck.git && cd bitecheck
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"

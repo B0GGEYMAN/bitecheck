@@ -1,0 +1,66 @@
+pandas 3.0.0: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 890 release-note entries, up to pandas 3.1.0. Tokens used: 514,405.
+
+PROVEN  transport_data/jrc/__init__.py: _fill_unit_measure  (GH 63876, fixed in 3.0.1)
+  Added the pandas.api.extensions.ExtensionArray.item method to fix regression with accessing the item of an array of strings, which now is an `ExtensionArray` subclass instead of a numpy `ndarray` (GH 63876)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from transport_data.jrc import _fill_unit_measure
+
+
+def test_fill_unit_measure_with_string_mode():
+    # Same shape of data as produced by iter_blocks() and read(): a constant string
+    # MODE column, and no units given in the data itself.
+    df = pd.DataFrame(
+        {
+            "INFO": ["ALL", "Passenger cars"],
+            "OBS_VALUE": [1.0, 2.0],
+            "U0": pd.Series([None, None], dtype=object),
+            "U1": pd.Series([None, None], dtype=object),
+        }
+    ).assign(MODE="ROAD")
+
+    result = _fill_unit_measure(df, "New vehicle-registrations")
+
+    # The unit is looked up using the single value in the MODE column
+    assert result["UNIT_MEASURE"].tolist() == ["vehicle", "vehicle"]
+    assert result["MODE"].tolist() == ["ROAD", "ROAD"]
+    assert "U0" not in result.columns
+    assert "U1" not in result.columns
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### transport_data/jrc/__init__.py :: _fill_unit_measure GH 63876: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from transport_data.jrc import _fill_unit_measure
+
+
+def test_fill_unit_measure_with_string_mode():
+    # Same shape of data as produced by iter_blocks() and read(): a constant string
+    # MODE column, and no units given in the data itself.
+    df = pd.DataFrame(
+        {
+            "INFO": ["ALL", "Passenger cars"],
+            "OBS_VALUE": [1.0, 2.0],
+            "U0": pd.Series([None, None], dtype=object),
+            "U1": pd.Series([None, None], dtype=object),
+        }
+    ).assign(MODE="ROAD")
+
+    result = _fill_unit_measure(df, "New vehicle-registrations")
+
+    # The unit is looked up using the single value in the MODE column
+    assert result["UNIT_MEASURE"].tolist() == ["vehicle", "vehicle"]
+    assert result["MODE"].tolist() == ["ROAD", "ROAD"]
+    assert "U0" not in result.columns
+    assert "U1" not in result.columns
+
+
+each pass named:
+[]
+['63876 transport_data/jrc/__init__.py:_fill_unit_measure']
+['63876 transport_data/jrc/__init__.py:_fill_unit_measure']

@@ -1,0 +1,96 @@
+pandas 3.0.1: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 872 release-note entries, up to pandas 3.1.0. Tokens used: 463,610.
+
+PROVEN  src/pylife/utils/histogram.py: rebin_histogram  (GH 64825, fixed in 3.1.0)
+  Bug in concat raising `InvalidIndexError` when `keys` or the concatenated objects' index was an overlapping IntervalIndex (GH 64825)
+  fails here, passes on the fixed version
+
+import os
+import sys
+
+import pandas as pd
+import pytest
+
+# Fallback for when the project itself is not installed in the environment.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    # The bins of the "mean" level overlap: (0, 2] and (1, 3].
+    index = pd.MultiIndex.from_arrays(
+        [
+            pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0), (0.0, 1.0), (1.0, 2.0)]),
+            pd.IntervalIndex.from_tuples([(0.0, 2.0), (0.0, 2.0), (1.0, 3.0), (1.0, 3.0)]),
+        ],
+        names=["range", "mean"],
+    )
+    histogram = pd.Series([10.0, 20.0, 30.0, 40.0], index=index)
+    binning = pd.interval_range(0.0, 4.0, 2)
+
+    result = rebin_histogram(histogram, binning)
+
+    low = pd.Interval(0.0, 2.0)
+    high = pd.Interval(2.0, 4.0)
+
+    assert list(result.index.names) == ["range", "mean"]
+    # All "range" bins end up in (0, 2]; the "mean" bin (1, 3] with its
+    # 70 events is split evenly between (0, 2] and (2, 4].
+    assert result.to_dict() == pytest.approx(
+        {
+            (low, low): 65.0,
+            (low, high): 35.0,
+            (high, low): 0.0,
+            (high, high): 0.0,
+        }
+    )
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### src/pylife/utils/histogram.py :: rebin_histogram GH 64825: proven, fails here, passes on the fixed version
+import os
+import sys
+
+import pandas as pd
+import pytest
+
+# Fallback for when the project itself is not installed in the environment.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_two_dimensional_histogram_with_overlapping_bins():
+    # The bins of the "mean" level overlap: (0, 2] and (1, 3].
+    index = pd.MultiIndex.from_arrays(
+        [
+            pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0), (0.0, 1.0), (1.0, 2.0)]),
+            pd.IntervalIndex.from_tuples([(0.0, 2.0), (0.0, 2.0), (1.0, 3.0), (1.0, 3.0)]),
+        ],
+        names=["range", "mean"],
+    )
+    histogram = pd.Series([10.0, 20.0, 30.0, 40.0], index=index)
+    binning = pd.interval_range(0.0, 4.0, 2)
+
+    result = rebin_histogram(histogram, binning)
+
+    low = pd.Interval(0.0, 2.0)
+    high = pd.Interval(2.0, 4.0)
+
+    assert list(result.index.names) == ["range", "mean"]
+    # All "range" bins end up in (0, 2]; the "mean" bin (1, 3] with its
+    # 70 events is split evenly between (0, 2] and (2, 4].
+    assert result.to_dict() == pytest.approx(
+        {
+            (low, low): 65.0,
+            (low, high): 35.0,
+            (high, low): 0.0,
+            (high, high): 0.0,
+        }
+    )
+
+
+each pass named:
+['64825 src/pylife/utils/histogram.py:rebin_histogram']

@@ -1,0 +1,245 @@
+pandas 0.23.4: 3 proven, 0 reproduced, 2 likely, 0 unknown
+Searched 510 release-note entries, up to pandas 0.24.0. Tokens used: 269,986.
+
+PROVEN  htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream  (GH 22256, fixed in 0.24.0)
+  read_csv will correctly parse timezone-aware datetimes (GH 22256)
+  fails here, passes on the fixed version
+
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_their_timezone_when_read():
+    text = (
+        "2008-02-07 11:20,1141.00,A\n"
+        "2008-02-07 11:30,1142.01,B\n"
+        "2008-02-07 11:40,1154.02,C\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.FixedOffset(120))
+
+    # With the bug, the timestamps are silently converted to naive UTC
+    # (e.g. 2008-02-07T09:20:00).
+    assert [x.isoformat() for x in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+PROVEN  htimeseries/htimeseries.py: _read_three_columns_from_stream  (GH 17697, fixed in 0.24.0)
+  Previously, parsing datetime strings with UTC offsets with to_datetime or DatetimeIndex would automatically convert the datetime to UTC without timezone localization. This is inconsistent from parsing the same datetime string with Timestamp which would preserve the UTC offset in the `tz` attribute. Now, to_datetime preserves the UTC offset in the `tz` attribute when all the datetime strings have the same UTC offset (GH 17697, GH 11736, GH 22457)
+  fails here, passes on the fixed version
+
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_utc_offset_of_time_series():
+    f = StringIO(
+        "Timezone=EET (UTC+0200)\r\n"
+        "\r\n"
+        "2008-02-07 10:00,10.3,\r\n"
+        "2008-02-07 10:10,10.4,FLAG\r\n"
+        "2008-02-07 10:20,10.5,\r\n"
+    )
+
+    data = HTimeseries(f).data
+
+    # The local time and its UTC offset must both survive reading; with the
+    # pandas bug the index is silently converted to naive UTC timestamps.
+    assert [timestamp.isoformat() for timestamp in data.index] == [
+        "2008-02-07T10:00:00+02:00",
+        "2008-02-07T10:10:00+02:00",
+        "2008-02-07T10:20:00+02:00",
+    ]
+
+
+PROVEN  htimeseries/htimeseries.py: _read_three_columns_from_stream  (GH 24987, fixed in 0.24.0)
+  read_csv no longer silently converts mixed-timezone columns to UTC (GH 24987).
+  fails here, passes on the fixed version
+
+from io import StringIO
+
+import pandas as pd
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_across_dst_change_stay_timezone_aware():
+    # Athens is UTC+2 in January and UTC+3 in July, so the date column that is
+    # handed to read_csv contains mixed UTC offsets.
+    csv = StringIO(
+        "2018-01-15 12:00,1.0,A\n"
+        "2018-07-15 12:00,2.0,B\n"
+    )
+
+    ts = HTimeseries(csv, default_tzinfo=pytz.timezone("Europe/Athens"))
+
+    timestamps = [pd.Timestamp(x) for x in ts.data.index]
+    assert len(timestamps) == 2
+
+    # With the bug, the index is silently converted to naive UTC timestamps.
+    assert all(t.tzinfo is not None for t in timestamps), (
+        "time zone was lost while reading: %r" % (timestamps,)
+    )
+    assert [t.tz_convert("UTC") for t in timestamps] == [
+        pd.Timestamp("2018-01-15 10:00", tz="UTC"),
+        pd.Timestamp("2018-07-15 09:00", tz="UTC"),
+    ]
+
+
+Not confirmed (not warnings)
+- likely: htimeseries/htimeseries.py: TimeseriesRecordsReader._read_two_columns_from_stream  (GH 22256, fixed in 0.24.0): it does not run your code
+- likely: htimeseries/htimeseries.py: _read_two_columns_from_stream  (GH 17697, fixed in 0.24.0): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_three_columns_from_stream GH 22256: proven, fails here, passes on the fixed version
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_their_timezone_when_read():
+    text = (
+        "2008-02-07 11:20,1141.00,A\n"
+        "2008-02-07 11:30,1142.01,B\n"
+        "2008-02-07 11:40,1154.02,C\n"
+    )
+
+    ts = HTimeseries(StringIO(text), default_tzinfo=pytz.FixedOffset(120))
+
+    # With the bug, the timestamps are silently converted to naive UTC
+    # (e.g. 2008-02-07T09:20:00).
+    assert [x.isoformat() for x in ts.data.index] == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: TimeseriesRecordsReader._read_two_columns_from_stream GH 22256: likely, it does not run your code
+from io import StringIO
+
+import pandas as pd
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_read_from_file_keep_their_timezone():
+    contents = (
+        "Unit=mm\n"
+        "Timezone=EET (UTC+0200)\n"
+        "\n"
+        "2008-02-07 11:20,1141.00,\n"
+        "2008-02-07 11:30,1142.01,MISS\n"
+        "2008-02-07 11:40,1154.02,\n"
+    )
+
+    hts = HTimeseries(StringIO(contents), format=HTimeseries.FILE)
+
+    # With the pandas bug, the timestamps are converted to UTC and become naive
+    # (e.g. 2008-02-07T09:20:00).
+    result = [pd.Timestamp(x).isoformat() for x in hts.data.index]
+    assert result == [
+        "2008-02-07T11:20:00+02:00",
+        "2008-02-07T11:30:00+02:00",
+        "2008-02-07T11:40:00+02:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: _read_three_columns_from_stream GH 17697: proven, fails here, passes on the fixed version
+from io import StringIO
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_keep_utc_offset_of_time_series():
+    f = StringIO(
+        "Timezone=EET (UTC+0200)\r\n"
+        "\r\n"
+        "2008-02-07 10:00,10.3,\r\n"
+        "2008-02-07 10:10,10.4,FLAG\r\n"
+        "2008-02-07 10:20,10.5,\r\n"
+    )
+
+    data = HTimeseries(f).data
+
+    # The local time and its UTC offset must both survive reading; with the
+    # pandas bug the index is silently converted to naive UTC timestamps.
+    assert [timestamp.isoformat() for timestamp in data.index] == [
+        "2008-02-07T10:00:00+02:00",
+        "2008-02-07T10:10:00+02:00",
+        "2008-02-07T10:20:00+02:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: _read_two_columns_from_stream GH 17697: likely, it does not run your code
+from io import StringIO
+
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_with_utc_offset_keep_their_wall_clock_time():
+    # The reader replaces the tzinfo of each parsed timestamp with the time
+    # series' own tzinfo, so the time as written in the file must be kept. With
+    # the pandas bug, the timestamps are silently shifted to UTC beforehand.
+    f = StringIO(
+        "2020-01-01 10:00+02:00,42.0,\r\n"
+        "2020-01-01 11:00+02:00,43.0,\r\n"
+    )
+
+    data = HTimeseries(f, default_tzinfo=pytz.utc).data
+
+    assert [x.strftime("%Y-%m-%d %H:%M") for x in data.index] == [
+        "2020-01-01 10:00",
+        "2020-01-01 11:00",
+    ]
+
+
+### htimeseries/htimeseries.py :: _read_three_columns_from_stream GH 24987: proven, fails here, passes on the fixed version
+from io import StringIO
+
+import pandas as pd
+import pytz
+
+from htimeseries.htimeseries import HTimeseries
+
+
+def test_timestamps_across_dst_change_stay_timezone_aware():
+    # Athens is UTC+2 in January and UTC+3 in July, so the date column that is
+    # handed to read_csv contains mixed UTC offsets.
+    csv = StringIO(
+        "2018-01-15 12:00,1.0,A\n"
+        "2018-07-15 12:00,2.0,B\n"
+    )
+
+    ts = HTimeseries(csv, default_tzinfo=pytz.timezone("Europe/Athens"))
+
+    timestamps = [pd.Timestamp(x) for x in ts.data.index]
+    assert len(timestamps) == 2
+
+    # With the bug, the index is silently converted to naive UTC timestamps.
+    assert all(t.tzinfo is not None for t in timestamps), (
+        "time zone was lost while reading: %r" % (timestamps,)
+    )
+    assert [t.tz_convert("UTC") for t in timestamps] == [
+        pd.Timestamp("2018-01-15 10:00", tz="UTC"),
+        pd.Timestamp("2018-07-15 09:00", tz="UTC"),
+    ]
+
+
+each pass named:
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+['22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:TimeseriesRecordsReader._read_two_columns_from_stream']
+['22256 htimeseries/htimeseries.py:_read_three_columns_from_stream', '22256 htimeseries/htimeseries.py:_read_two_columns_from_stream', '17697 htimeseries/htimeseries.py:_read_three_columns_from_stream', '17697 htimeseries/htimeseries.py:_read_two_columns_from_stream', '24987 htimeseries/htimeseries.py:_read_three_columns_from_stream']

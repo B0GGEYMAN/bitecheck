@@ -1,0 +1,138 @@
+pandas 1.3.0: 2 proven, 0 reproduced, 1 likely, 0 unknown
+Searched 462 release-note entries, up to pandas 1.4.0. Tokens used: 327,334.
+
+PROVEN  skfda/representation/grid.py: FDataGrid.__getitem__  (GH 42430, fixed in 1.3.2)
+  1D slices over extension types turn into N-dimensional slices over ExtensionArrays (GH 42430)
+  fails here, passes on the fixed version
+
+import numpy as np
+import pandas as pd
+
+from skfda import FDataGrid
+
+
+def test_dataframe_row_slice_keeps_whole_functions():
+    data = np.arange(12, dtype=float).reshape(4, 3)
+    fd = FDataGrid(data, grid_points=[0.0, 0.5, 1.0])
+    df = pd.DataFrame({"function": fd})
+
+    # Slicing rows must slice the samples of the FDataGrid. With the pandas
+    # bug, FDataGrid.__getitem__ receives (Ellipsis, slice) and slices the
+    # last axis of the data matrix instead.
+    result = df.iloc[1:3]["function"].array
+
+    assert isinstance(result, FDataGrid)
+    assert result.n_samples == 2
+    assert result.dim_codomain == 1
+    np.testing.assert_array_equal(result.data_matrix[..., 0], data[1:3])
+
+
+PROVEN  skfda/representation/basis/_fdatabasis.py: FDataBasis.__getitem__  (GH 42430, fixed in 1.3.2)
+  1D slices over extension types turn into N-dimensional slices over ExtensionArrays (GH 42430)
+  fails here, passes on the fixed version
+
+import numpy as np
+import pandas as pd
+
+from skfda.representation.basis import FDataBasis, Monomial
+
+
+def test_row_slice_of_dataframe_with_fdatabasis_column():
+    """Slicing DataFrame rows must slice the samples of a FDataBasis."""
+    coefficients = np.arange(15, dtype=float).reshape(5, 3)
+    fd = FDataBasis(Monomial(n_basis=3), coefficients)
+
+    df = pd.DataFrame({"functions": fd})
+
+    # With the pandas bug, FDataBasis.__getitem__ receives the key
+    # (Ellipsis, slice(1, 3)) instead of slice(1, 3), so the basis
+    # coefficients are sliced instead of the samples.
+    result = df.iloc[1:3]["functions"].array
+
+    assert isinstance(result, FDataBasis)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(result.coefficients, coefficients[1:3])
+
+
+Not confirmed (not warnings)
+- likely: skfda/datasets/_real_datasets.py: fetch_weather  (GH 42430, fixed in 1.3.2): it does not run your code
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### skfda/representation/grid.py :: FDataGrid.__getitem__ GH 42430: proven, fails here, passes on the fixed version
+import numpy as np
+import pandas as pd
+
+from skfda import FDataGrid
+
+
+def test_dataframe_row_slice_keeps_whole_functions():
+    data = np.arange(12, dtype=float).reshape(4, 3)
+    fd = FDataGrid(data, grid_points=[0.0, 0.5, 1.0])
+    df = pd.DataFrame({"function": fd})
+
+    # Slicing rows must slice the samples of the FDataGrid. With the pandas
+    # bug, FDataGrid.__getitem__ receives (Ellipsis, slice) and slices the
+    # last axis of the data matrix instead.
+    result = df.iloc[1:3]["function"].array
+
+    assert isinstance(result, FDataGrid)
+    assert result.n_samples == 2
+    assert result.dim_codomain == 1
+    np.testing.assert_array_equal(result.data_matrix[..., 0], data[1:3])
+
+
+### skfda/representation/basis/_fdatabasis.py :: FDataBasis.__getitem__ GH 42430: proven, fails here, passes on the fixed version
+import numpy as np
+import pandas as pd
+
+from skfda.representation.basis import FDataBasis, Monomial
+
+
+def test_row_slice_of_dataframe_with_fdatabasis_column():
+    """Slicing DataFrame rows must slice the samples of a FDataBasis."""
+    coefficients = np.arange(15, dtype=float).reshape(5, 3)
+    fd = FDataBasis(Monomial(n_basis=3), coefficients)
+
+    df = pd.DataFrame({"functions": fd})
+
+    # With the pandas bug, FDataBasis.__getitem__ receives the key
+    # (Ellipsis, slice(1, 3)) instead of slice(1, 3), so the basis
+    # coefficients are sliced instead of the samples.
+    result = df.iloc[1:3]["functions"].array
+
+    assert isinstance(result, FDataBasis)
+    assert result.n_samples == 2
+    np.testing.assert_array_equal(result.coefficients, coefficients[1:3])
+
+
+### skfda/datasets/_real_datasets.py :: fetch_weather GH 42430: likely, it does not run your code
+import numpy as np
+import pandas as pd
+
+from skfda import FDataGrid
+
+
+def test_row_slice_of_dataframe_with_functional_column():
+    values = np.arange(20, dtype=float).reshape(5, 4)
+    curves = FDataGrid(
+        data_matrix=values,
+        grid_points=[0.0, 1.0, 2.0, 3.0],
+    )
+    frame = pd.DataFrame({"curves": curves})
+
+    # Slicing rows must slice the samples of the FDataGrid. The buggy pandas
+    # passes ``(Ellipsis, slice)`` to ``FDataGrid.__getitem__`` instead of a
+    # plain one-dimensional slice.
+    sliced = frame.iloc[1:3]["curves"].values
+
+    assert isinstance(sliced, FDataGrid)
+    assert sliced.n_samples == 2
+    np.testing.assert_array_equal(sliced.data_matrix[..., 0], values[1:3])
+    np.testing.assert_array_equal(sliced.grid_points[0], [0.0, 1.0, 2.0, 3.0])
+
+
+each pass named:
+[]
+[]
+['42430 skfda/representation/grid.py:FDataGrid.__getitem__', '42430 skfda/representation/basis/_fdatabasis.py:FDataBasis.__getitem__', '42430 skfda/datasets/_real_datasets.py:fetch_weather']

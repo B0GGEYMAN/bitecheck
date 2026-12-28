@@ -1,0 +1,40 @@
+pandas 2.1.1: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 342 release-note entries, up to pandas 2.2.2. Tokens used: 377,737.
+
+PROVEN  altair/utils/core.py: infer_vegalite_type_for_dfi_column  (GH 55069, fixed in 2.2.1)
+  Fixed bug in pandas.api.interchange.from_dataframe which was raising for Nullable integers (GH 55069)
+  fails here, passes on the fixed version
+
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integer():
+    data = pd.DataFrame({"a": pd.Series([1, 2, 3], dtype="Int64")})
+
+    attrs = parse_shorthand("a", data)
+
+    assert attrs == {"field": "a", "type": "quantitative"}
+
+
+Entries not named here are not cleared: BiteCheck can miss bugs.
+
+### altair/utils/core.py :: infer_vegalite_type_for_dfi_column GH 55069: proven, fails here, passes on the fixed version
+import pandas as pd
+
+from altair.utils.core import parse_shorthand
+
+
+def test_parse_shorthand_infers_quantitative_for_nullable_integer():
+    data = pd.DataFrame({"a": pd.Series([1, 2, 3], dtype="Int64")})
+
+    attrs = parse_shorthand("a", data)
+
+    assert attrs == {"field": "a", "type": "quantitative"}
+
+
+each pass named:
+['55069 altair/utils/core.py:infer_vegalite_type_for_dfi_column']
+[]
+['55069 altair/utils/core.py:infer_vegalite_type_for_dfi_column']
