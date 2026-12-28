@@ -55,7 +55,7 @@ On an Apple Silicon Mac, old pandas versions may have no package for your chip. 
 way, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` and run again (not tried by us).
 
 **One search can miss a bug that another finds.** In our runs at the current settings one case was named by
-4 of 5 searches and another by 3 of 5. `bitecheck scan --passes 3 path/to/project` searches three times and tests whatever any
+7 of 8 searches and another by 5 of 8. `bitecheck scan --passes 3 path/to/project` searches three times and tests whatever any
 search names; it costs about three times the search tokens. Searches alternate between two
 wordings that miss different bugs, so `--passes 2` or more is worth it on a project you care about. A name still has to pass the proof step
 before it is a warning.
@@ -123,7 +123,7 @@ Set `"checked": true` in a case's file after reading it; other cases are skipped
 are held out: `--sealed` scores those instead. **The last two methods spend your plan limit.**
 
 Unofficial first results (cases not yet read by a person): BiteCheck found 5 of 6 with one search per scan at the current
-settings (one run), running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
+settings (one run) and all 5 finished cases with three (the sixth stopped at a usage limit), running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
 
 ## Settings
 

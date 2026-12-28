@@ -80,10 +80,25 @@ Searches that named the bug, all runs:
 | **total** | **5 of 6** | 6 | 1,123,233 |
 
 One run. One search at medium effort found 4 of 6 for 784,513 tokens; three searches at medium found 5 of 6
-for about 2.5 million. Three searches at high effort were not run.
+for about 2.5 million. Three searches at high effort are below.
 
 The finder alone at high effort named case 11 in 4 of 4 searches and case 05 in 2 of 4. With this scan that
 makes 4 of 5 for case 11 and 3 of 5 for case 05, so one search can still miss a bug.
+
+## Three searches at high effort (stopped before case 02 finished)
+
+| case | searches that named the bug | result | warnings | tokens |
+|---|---|---|---|---|
+| 03 | 2 of 3 | found | 1 | 514,405 |
+| 05 | 2 of 3 | found | 1 | 377,737 |
+| 08 | 3 of 3 | found | 3 | 269,986 |
+| 11 | 3 of 3 | found | 2 | 498,235 |
+| 13 | 3 of 3 | found | 2 | 385,077 |
+| 02 | first search did | **not finished** | - | - |
+| **total** | 13 of 15 | **5 of the 5 finished** | 9 | 2,045,440 |
+
+This is not 6 of 6: case 02 stopped at the 95% weekly usage limit before any test was run. The three
+warnings in case 08 may be one defect; not checked.
 
 ## Case 02
 
