@@ -6,6 +6,8 @@ It reads the release notes of every pandas release after yours, has a model pick
 runs into, has a second model write a test for each, and runs that test in a locked-down Docker
 container on your pandas and on the fixed one. Code, not the model, decides what the result means.
 
+New here? [GUIDE.md](GUIDE.md) walks through setup, running and testing step by step.
+
 ## Requirements
 
 - Python 3.12 or newer
