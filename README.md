@@ -52,9 +52,10 @@ installs nothing uploaded after that day. The exit code is 2 when a scan stopped
 On an Apple Silicon Mac, old pandas versions may have no package for your chip. If a build fails that
 way, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` and run again (not tried by us).
 
-**One search can miss a bug that another finds.** In our runs one case was named by only a third of the
-searches and another by one in six; with three searches per scan it found 5 of 6. `bitecheck scan --passes 3 path/to/project` searches three times and tests whatever any
-search names; it costs about three times the search tokens. A name still has to pass the proof step
+**One search can miss a bug that another finds.** In our runs two cases were named by only a quarter to a
+third of the searches; with three searches per scan it found 5 of 6, missing a different one each time. `bitecheck scan --passes 3 path/to/project` searches three times and tests whatever any
+search names; it costs about three times the search tokens. Searches alternate between two
+wordings that miss different bugs, so `--passes 2` or more is worth it on a project you care about. A name still has to pass the proof step
 before it is a warning.
 
 ## Test it

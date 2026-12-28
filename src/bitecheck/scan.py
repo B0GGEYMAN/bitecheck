@@ -40,9 +40,10 @@ def scan(project: Path, recipe: Recipe, entries: list[Entry], *, finder, writer,
         if entries:
             image(recipe)  # an environment that cannot be built should cost no tokens
         suspects = []  # one search can miss what another names; the proof step weeds out the extra ones
-        for _ in range(passes if entries else 0):
+        for number in range(passes if entries else 0):
             try:
-                new = find(finder, budget, project, entries, recipe.pandas, opened=opened)
+                new = find(finder, budget, project, entries, recipe.pandas, opened=opened,
+                           internal=number % 2 == 0)  # the two wordings miss different bugs
             except (OverBudget, Unfinished, ModelFailed) as error:
                 if not suspects:
                     raise

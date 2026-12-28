@@ -73,6 +73,13 @@ def test_passes_merge_what_each_one_names(parts, monkeypatch):
     assert [f.suspect for f in report.findings] == [SUSPECT, other] and report.stopped is None
 
 
+def test_searches_alternate_between_the_two_wordings(parts, monkeypatch):
+    asked = []
+    monkeypatch.setattr(scan, "find", lambda *a, internal, **k: asked.append(internal) or [])
+    parts(None, passes=3)
+    assert asked == [True, False, True]
+
+
 def test_the_same_method_name_in_two_classes_is_two_places(parts, monkeypatch):
     answers = iter([[replace(SUSPECT, function="A.f")], [replace(SUSPECT, function="B.f")]])
     monkeypatch.setattr(scan, "find", lambda *a, **k: next(answers))

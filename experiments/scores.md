@@ -43,6 +43,30 @@ Neither total is stable. Later runs (below) leave one doubt: for case 05 the fin
 About three times the tokens of one search. In case 08 the two warnings are on the same function under two
 issue numbers, and may be one defect; not checked. `range_histogram` in case 02 was not named this time.
 
+## Three searches, alternating wording (current code)
+
+The finder's extra paragraph (see case 02 below) turned out to make case 05 less likely to be found, so
+searches now alternate: with it, without it, with it.
+
+| case | named by search 1, 2, 3 | result | warnings | tokens |
+|---|---|---|---|---|
+| 02 | yes, no, yes | found | 2 | 963,890 |
+| 03 | yes, yes, yes | found | 1 | 454,191 |
+| 05 | no, no, yes | found | 1 | 353,532 |
+| 08 | yes, yes, no | found | 1 | 215,805 |
+| 11 | no, no, no | **missed** | 0 | 296,677 |
+| 13 | yes, yes, yes | found | 2 | 267,468 |
+| **total** | 11 of 18 | **5 of 6** | 7 | 2,551,563 |
+
+No gain in total over three searches with one wording: both found 5 of 6, missing a different case.
+
+Searches that named the bug, all runs:
+
+| case | first wording | second wording plus "list every place" | current paragraph |
+|---|---|---|---|
+| 05 | 6 of 7 | 2 of 4 | 2 of 8 |
+| 11 | 1 of 3 | 0 of 1 | 2 of 8 |
+
 ## Case 02
 
 The bug is reached through `groupby().apply()`, which calls `concat` inside pandas; the project's code
