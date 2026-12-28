@@ -82,3 +82,18 @@ def test_only_a_real_request_limit_is_taken_for_one(tmp_path, headers, limited):
 
     with contextlib.nullcontext() if limited else pytest.raises(urllib.error.HTTPError):
         assert candidates(1, tmp_path, get) == []
+
+
+def test_a_commit_github_no_longer_serves_is_skipped(tmp_path):
+    def get(path, cache):
+        if path.startswith("search"):
+            return {"items": [{"sha": "s", "repository": {"full_name": name}} for name in ("gone/a", "b/b")]
+                    if path.endswith("&page=1") else []}
+        if path.startswith("repos/gone/"):
+            raise urllib.error.HTTPError(path, 404, "Not Found", {}, None)
+        if "/git/trees/" in path:
+            return {"tree": [{"path": "tests/test_lib.py"}]}
+        return {"parents": [{"sha": "p"}], "files": [{"filename": "lib.py", "status": "modified"}],
+                "commit": {"message": "", "committer": {"date": "2026-01-02T00:00:00Z"}}}
+
+    assert [found["repo"] for found in candidates(9, tmp_path, get)] == ["b/b"]

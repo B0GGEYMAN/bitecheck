@@ -142,13 +142,20 @@ def _seen(call: dict, cwd: Path | None) -> str:
 
 def chat_model(role: str) -> ChatAnthropic | ClaudeCode:
     """The model for "finder" or "writer": Claude Code, or the API with BITECHECK_BACKEND=api."""
-    effort = os.environ.get("BITECHECK_EFFORT") or "medium"
+    # at medium the finder missed bugs that it names at high
+    effort = os.environ.get("BITECHECK_EFFORT") or ("high" if role == "finder" else "medium")
     if effort not in EFFORTS:
         raise SystemExit(f"set BITECHECK_EFFORT to one of {', '.join(EFFORTS)}")
     model = os.environ.get(f"BITECHECK_{role.upper()}_MODEL") or MODELS[role]
     backend = os.environ.get("BITECHECK_BACKEND") or "claude-code"
     if backend == "claude-code":
-        limit = float(os.environ.get("BITECHECK_USAGE_LIMIT") or 0.9)
+        said = os.environ.get("BITECHECK_USAGE_LIMIT") or "0.9"
+        try:
+            limit = float(said)
+        except ValueError:
+            limit = -1.0
+        if not 0 <= limit <= 1:  # "90" would otherwise never pause
+            raise SystemExit(f"BITECHECK_USAGE_LIMIT is a share from 0 to 1, such as 0.9; got {said!r}")
         return ClaudeCode(model, effort, limit)
     if backend != "api":
         raise SystemExit("set BITECHECK_BACKEND to claude-code or api")

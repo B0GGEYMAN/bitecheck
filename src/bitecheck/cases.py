@@ -103,13 +103,14 @@ def candidates(limit: int, cache: Path, get=None) -> list[dict]:
                 bot = (item.get("author") or {}).get("type") == "Bot"  # version bumps: not worth a request
                 if bot or repo in projects or repo.startswith("pandas-dev/") or item["repository"].get("fork"):
                     continue
-                commit = get(f"repos/{repo}/commits/{item['sha']}", cache)
+                commit = _still_there(get, f"repos/{repo}/commits/{item['sha']}", cache)
                 files = [f["filename"] for f in commit.get("files", [])
                          if f["filename"].endswith(".py") and f.get("status") == "modified"
                          and not _is_test(f["filename"])]
                 if not files or not commit.get("parents"):
                     continue
-                tree = get(f"repos/{repo}/git/trees/{commit['parents'][0]['sha']}?recursive=1", cache)["tree"]
+                parent = f"repos/{repo}/git/trees/{commit['parents'][0]['sha']}?recursive=1"
+                tree = _still_there(get, parent, cache).get("tree", [])
                 if not any(entry["path"].endswith(".py") and _is_test(entry["path"]) for entry in tree):
                     continue
                 issue = re.search(r"pandas-dev/pandas/issues/(\d+)", commit["commit"]["message"])
@@ -127,6 +128,16 @@ def candidates(limit: int, cache: Path, get=None) -> list[dict]:
             raise  # refused for another reason, such as a proxy that limits which repositories may be read
         logging.warning("GitHub's request limit is reached; run again later (answers are cached)")
     return found
+
+
+def _still_there(get, path: str, cache: Path) -> dict:
+    """What GitHub holds at `path`; nothing when it no longer serves it, so one such commit ends nothing."""
+    try:
+        return get(path, cache)
+    except urllib.error.HTTPError as error:
+        if error.code not in (404, 409, 422, 451):
+            raise
+        return {}
 
 
 def _is_test(path: str) -> bool:

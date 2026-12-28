@@ -53,7 +53,7 @@ def sent(monkeypatch, role, **env):
 def test_the_request_each_role_sends(monkeypatch, role, model):
     _, headers, body = sent(monkeypatch, role)
     assert (body["model"], body["max_tokens"], body["stream"]) == (model, 16000, True)
-    assert body["output_config"] == {"effort": "medium"}
+    assert body["output_config"] == {"effort": "high" if role == "finder" else "medium"}
     assert body.get("fallbacks") == ("default" if role == "writer" else None)
     assert ("server-side-fallback-2026-07-01" in headers.get("anthropic-beta", "")) == (role == "writer")
     assert not {"temperature", "top_p", "top_k"} & set(body)
@@ -78,3 +78,4 @@ def test_the_budget_counts_cached_tokens_too(monkeypatch):
     budget.add(answer)
     assert budget.used == 10 + 100 + 20 + 5
     assert answer.response_metadata["stop_reason"] == "end_turn"
+

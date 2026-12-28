@@ -130,7 +130,7 @@ Unofficial first results (cases not yet read by a person): BiteCheck found 4 to 
 | `BITECHECK_BACKEND` | `claude-code` (or `api`) |
 | `BITECHECK_FINDER_MODEL` | `claude-sonnet-5-6` |
 | `BITECHECK_WRITER_MODEL` | `claude-opus-5-6` (needs 30-day data retention on the account) |
-| `BITECHECK_EFFORT` | `medium` (`low`, `high`, `xhigh`, `max`) |
+| `BITECHECK_EFFORT` | `high` for the search, `medium` for the test writer (`low`, `medium`, `high`, `xhigh`, `max`) |
 | `BITECHECK_USAGE_LIMIT` | `0.9` of any plan limit |
 | `BITECHECK_CA_BUNDLE` | none; a certificate file for Docker builds behind a proxy |
 

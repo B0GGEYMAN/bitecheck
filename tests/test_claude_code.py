@@ -115,3 +115,10 @@ def test_a_limit_with_room_left_does_not_pause(claude, monkeypatch):
     monkeypatch.setenv("BITECHECK_USAGE_LIMIT", "0.75")
     with pytest.raises(ModelFailed):
         chat_model("writer").invoke("p")
+
+
+@pytest.mark.parametrize("said", ["90", "90%", "-1", "nan"])
+def test_a_limit_that_would_never_pause_is_refused(monkeypatch, said):
+    monkeypatch.setenv("BITECHECK_USAGE_LIMIT", said)
+    with pytest.raises(SystemExit, match="share from 0 to 1"):
+        chat_model("writer")
