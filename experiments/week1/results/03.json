@@ -1,0 +1,36 @@
+{
+ "repo": "transport-data/tools",
+ "issue": 63876,
+ "date": "2026-01-25",
+ "bug_repro": {
+  "bug": true,
+  "said": "AttributeError: 'StringArray' object has no attribute 'item'"
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 79,
+  "failed": 75,
+  "error": 28,
+  "skipped": 20,
+  "tail": "ERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1HTML::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[CN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[ID-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[IN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[PH-14]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[NP-0]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[TH-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet2HTML::test_write_file\nERROR transport_data/tests/test_ato.py::test_convert0 - requests.exceptions.C...\nERROR transport_data/tests/test_ato.py::test_dataset_to_metadata_reports - re...\n75 failed, 79 passed, 15 skipped, 1 deselected, 5 xfailed, 28 errors in 36.73s"
+ },
+ "bug_after": {
+  "passed": 79,
+  "failed": 75,
+  "error": 28,
+  "skipped": 20,
+  "tail": "ERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1HTML::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[CN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[ID-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[IN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[PH-14]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[NP-0]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[TH-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet2HTML::test_write_file\nERROR transport_data/tests/test_ato.py::test_convert0 - requests.exceptions.C...\nERROR transport_data/tests/test_ato.py::test_dataset_to_metadata_reports - re...\n75 failed, 79 passed, 15 skipped, 1 deselected, 5 xfailed, 28 errors in 36.72s"
+ },
+ "fix_before": {
+  "passed": 79,
+  "failed": 75,
+  "error": 28,
+  "skipped": 20,
+  "tail": "ERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1HTML::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[CN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[ID-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[IN-19]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[PH-14]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[NP-0]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[TH-17]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet1ODT::test_write_file[VN-18]\nERROR transport_data/tests/org/test_metadata.py::TestMetadataSet2HTML::test_write_file\nERROR transport_data/tests/test_ato.py::test_convert0 - requests.exceptions.C...\nERROR transport_data/tests/test_ato.py::test_dataset_to_metadata_reports - re...\n75 failed, 79 passed, 15 skipped, 1 deselected, 5 xfailed, 28 errors in 36.53s"
+ },
+ "caught": [],
+ "changed_lines_run": "no coverage report"
+}

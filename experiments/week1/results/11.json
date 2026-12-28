@@ -1,0 +1,45 @@
+{
+ "repo": "GAA-UAM/scikit-fda",
+ "issue": 42430,
+ "date": "2021-07-10",
+ "bug_repro": {
+  "bug": true,
+  "said": "AssertionError: (Ellipsis, slice(None, 1, None))"
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 710,
+  "failed": 51,
+  "error": 0,
+  "skipped": 59,
+  "tail": "FAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__truediv__]\nFAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__rtruediv__]\nFAILED tests/test_smoothing.py::TestBasisSmoother::test_vector_valued_smoothing\nFAILED tests/test_stats.py::TestGeometricMedian::test_R_comparison - ModuleNo...\nFAILED tests/test_stats.py::TestGeometricMedian::test_big - ModuleNotFoundErr...\nFAILED skfda/inference/anova/_anova_oneway.py::skfda.inference.anova._anova_oneway.oneway_anova\nFAILED skfda/ml/classification/_centroid_classifiers.py::skfda.ml.classification._centroid_classifiers.DTMClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDGClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.MaximumDepthClassifier\nFAILED skfda/preprocessing/dim_reduction/feature_extraction/_ddg_transformer.py::skfda.preprocessing.dim_reduction.feature_extraction._ddg_transformer.DDGTransformer\n51 failed, 710 passed, 59 skipped, 47 warnings in 61.94s (0:01:01)"
+ },
+ "bug_after": {
+  "passed": 722,
+  "failed": 39,
+  "error": 0,
+  "skipped": 59,
+  "tail": "FAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__truediv__]\nFAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__rtruediv__]\nFAILED tests/test_smoothing.py::TestBasisSmoother::test_vector_valued_smoothing\nFAILED tests/test_stats.py::TestGeometricMedian::test_R_comparison - ModuleNo...\nFAILED tests/test_stats.py::TestGeometricMedian::test_big - ModuleNotFoundErr...\nFAILED skfda/inference/anova/_anova_oneway.py::skfda.inference.anova._anova_oneway.oneway_anova\nFAILED skfda/ml/classification/_centroid_classifiers.py::skfda.ml.classification._centroid_classifiers.DTMClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDGClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.MaximumDepthClassifier\nFAILED skfda/preprocessing/dim_reduction/feature_extraction/_ddg_transformer.py::skfda.preprocessing.dim_reduction.feature_extraction._ddg_transformer.DDGTransformer\n39 failed, 722 passed, 59 skipped, 47 warnings in 67.11s (0:01:07)"
+ },
+ "fix_before": {
+  "passed": 720,
+  "failed": 43,
+  "error": 0,
+  "skipped": 59,
+  "tail": "FAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__truediv__]\nFAILED tests/test_pandas_fdatagrid.py::TestArithmeticOps::test_arith_frame_with_scalar[__rtruediv__]\nFAILED tests/test_smoothing.py::TestBasisSmoother::test_vector_valued_smoothing\nFAILED tests/test_stats.py::TestGeometricMedian::test_R_comparison - ModuleNo...\nFAILED tests/test_stats.py::TestGeometricMedian::test_big - ModuleNotFoundErr...\nFAILED skfda/inference/anova/_anova_oneway.py::skfda.inference.anova._anova_oneway.oneway_anova\nFAILED skfda/ml/classification/_centroid_classifiers.py::skfda.ml.classification._centroid_classifiers.DTMClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.DDGClassifier\nFAILED skfda/ml/classification/_depth_classifiers.py::skfda.ml.classification._depth_classifiers.MaximumDepthClassifier\nFAILED skfda/preprocessing/dim_reduction/feature_extraction/_ddg_transformer.py::skfda.preprocessing.dim_reduction.feature_extraction._ddg_transformer.DDGTransformer\n43 failed, 720 passed, 59 skipped, 47 warnings in 65.36s (0:01:05)"
+ },
+ "caught": [
+  "tests.test_pandas_fdatabasis.TestGetitem::test_iloc_frame[basis0]",
+  "tests.test_pandas_fdatabasis.TestGetitem::test_iloc_frame[basis1]",
+  "tests.test_pandas_fdatabasis.TestGetitem::test_iloc_frame[basis2]",
+  "tests.test_pandas_fdatabasis.TestGetitem::test_loc_frame[basis0]",
+  "tests.test_pandas_fdatabasis.TestGetitem::test_loc_frame[basis1]",
+  "tests.test_pandas_fdatabasis.TestGetitem::test_loc_frame[basis2]",
+  "tests.test_pandas_fdatagrid.TestGetitem::test_iloc_frame",
+  "tests.test_pandas_fdatagrid.TestGetitem::test_loc_frame"
+ ],
+ "changed_lines_run": "3 of 3"
+}

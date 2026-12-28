@@ -1,0 +1,6 @@
+{
+ "repo": "zerowinter0/my_arrow",
+ "issue": 50140,
+ "date": "2023-04-04",
+ "not_attempted": "the code under test is pyarrow itself, which needs a full Arrow C++ build"
+}

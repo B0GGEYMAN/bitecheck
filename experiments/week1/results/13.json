@@ -1,0 +1,36 @@
+{
+ "repo": "Vamshi-Madineni/NVN-BigData2023",
+ "issue": 37280,
+ "date": "2020-10-20",
+ "bug_repro": {
+  "bug": true,
+  "said": "ValueError: chunksize must be set to a positive integer to use as an iterator."
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 37,
+  "failed": 0,
+  "error": 4,
+  "skipped": 0,
+  "tail": "                \"using datamart-geo\"\n            )\nE           FileNotFoundError: No local data found; you need to download data before using datamart-geo\n\n/srv/kill/envs/13-bug/lib/python3.8/site-packages/datamart_geo/__init__.py:73: FileNotFoundError\n--------- generated xml file: /home/sandbox/runs/tmpmu8d0g0_/junit.xml ---------\n=========================== short test summary info ============================\nERROR tests/test_common.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_integ.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_search.py\nERROR tests/test_profile.py::TestGeo::test_profile - FileNotFoundError: No lo...\n37 passed, 4 errors in 3.34s"
+ },
+ "bug_after": {
+  "passed": 37,
+  "failed": 0,
+  "error": 4,
+  "skipped": 0,
+  "tail": "                \"using datamart-geo\"\n            )\nE           FileNotFoundError: No local data found; you need to download data before using datamart-geo\n\n/srv/kill/envs/13-bug/lib/python3.8/site-packages/datamart_geo/__init__.py:73: FileNotFoundError\n--------- generated xml file: /home/sandbox/runs/tmp_ydalf2j/junit.xml ---------\n=========================== short test summary info ============================\nERROR tests/test_common.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_integ.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_search.py\nERROR tests/test_profile.py::TestGeo::test_profile - FileNotFoundError: No lo...\n37 passed, 4 errors in 3.73s"
+ },
+ "fix_before": {
+  "passed": 37,
+  "failed": 0,
+  "error": 4,
+  "skipped": 0,
+  "tail": "                \"using datamart-geo\"\n            )\nE           FileNotFoundError: No local data found; you need to download data before using datamart-geo\n\n/srv/kill/envs/13-fix/lib/python3.8/site-packages/datamart_geo/__init__.py:73: FileNotFoundError\n--------- generated xml file: /home/sandbox/runs/tmpii9qzh9o/junit.xml ---------\n=========================== short test summary info ============================\nERROR tests/test_common.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_integ.py - KeyError: 'DATAMART_VERSION'\nERROR tests/test_search.py\nERROR tests/test_profile.py::TestGeo::test_profile - FileNotFoundError: No lo...\n37 passed, 4 errors in 3.47s"
+ },
+ "caught": [],
+ "changed_lines_run": "0 of 1"
+}

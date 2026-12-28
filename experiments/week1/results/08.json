@@ -1,0 +1,36 @@
+{
+ "repo": "openmeteo/htimeseries",
+ "issue": 11736,
+ "date": "2022-11-27",
+ "bug_repro": {
+  "bug": true,
+  "said": "AssertionError: Timestamp('2019-12-31 22:00:00')"
+ },
+ "fix_repro": {
+  "bug": false,
+  "said": "correct"
+ },
+ "bug_before": {
+  "passed": 88,
+  "failed": 0,
+  "error": 0,
+  "skipped": 0,
+  "tail": "=============================== warnings summary ===============================\n../../../../../srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/dtypes/inference.py:6\n  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/dtypes/inference.py:6: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import Iterable\n\n../../../../../srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3\n  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import MutableMapping\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpq3meth1v/junit.xml ---------\n88 passed, 2 warnings in 1.07s"
+ },
+ "bug_after": {
+  "passed": 88,
+  "failed": 0,
+  "error": 0,
+  "skipped": 0,
+  "tail": "=============================== warnings summary ===============================\n../../../../../srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/dtypes/inference.py:6\n  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/dtypes/inference.py:6: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import Iterable\n\n../../../../../srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3\n  /srv/kill/envs/08-bug/lib/python3.7/site-packages/pandas/core/tools/datetimes.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3,and in 3.9 it will stop working\n    from collections import MutableMapping\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpn_kg8l2r/junit.xml ---------\n88 passed, 2 warnings in 1.07s"
+ },
+ "fix_before": {
+  "passed": 88,
+  "failed": 0,
+  "error": 0,
+  "skipped": 0,
+  "tail": "tests/test_htimeseries.py::HTimeseriesReadWithStartDateAndEndDateTestCase::test_dates\ntests/test_htimeseries.py::HTimeseriesReadWithStartDateTestCase::test_dates\ntests/test_htimeseries.py::HTimeseriesReadWithEndDateTestCase::test_dates\ntests/test_htimeseries.py::HTimeseriesReadFileFormatTestCase::test_dates\n  /srv/kill/envs/08-fix/lib/python3.7/site-packages/numpy/testing/_private/utils.py:931: FutureWarning: Converting timezone-aware DatetimeArray to timezone-naive ndarray with 'datetime64[ns]' dtype. In the future, this will return an ndarray with 'object' dtype where each element is a 'pandas.Timestamp' with the correct 'tz'.\n  \tTo accept the future behavior, pass 'dtype=object'.\n  \tTo keep the old behavior, pass 'dtype=\"datetime64[ns]\"'.\n    verbose=verbose, header='Arrays are not equal')\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n--------- generated xml file: /home/sandbox/runs/tmpvgfevu83/junit.xml ---------\n88 passed, 6 warnings in 1.11s"
+ },
+ "caught": [],
+ "changed_lines_run": "2 of 2"
+}

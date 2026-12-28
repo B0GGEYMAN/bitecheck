@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bitecheck"
+version = "0.1.0"
+description = "Find which known pandas bugs your code hits, and prove each with a failing test."
+requires-python = ">=3.12"
+dependencies = ["anthropic", "langchain>=1.7,<2", "langchain-anthropic>=1.9.3,<2", "packaging"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+bitecheck = "bitecheck.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "docker: needs a running Docker daemon",
+    "network: needs internet access",
+]

@@ -1,0 +1,126 @@
+{
+ "8": {
+  "repo": "openmeteo/htimeseries",
+  "right": [
+   11736,
+   17697,
+   22457
+  ],
+  "rank": 2,
+  "right_file": true,
+  "outside": [],
+  "tool_calls": 9,
+  "answers": [
+   {
+    "gh": 22256,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/08/project/htimeseries/htimeseries.py: TimeseriesRecordsReader._read_three_columns_from_stream",
+    "why": "The date converter returns tz-aware Timestamps, but on 0.23.4 the parse_dates=[0] pass re-parses them as strings into a naive UTC index, so 11:20 in UTC+0200 comes back as 09:20 and a later write() emits the shifted times under the original Timezone header."
+   },
+   {
+    "gh": 17697,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/08/project/htimeseries/htimeseries.py: TimeseriesRecordsReader._read_two_columns_from_stream",
+    "why": "The two-column fallback takes the same path, where 0.23.4's to_datetime converts strings with a single UTC offset to naive UTC instead of keeping the offset, so the returned index is shifted and has no timezone."
+   },
+   {
+    "gh": 24987,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/08/project/htimeseries/htimeseries.py: TimeseriesRecordsReader._read_data_from_stream",
+    "why": "If the caller passes a DST-observing default_tzinfo and the data spans a transition, the mixed offsets produced by the converter are silently converted to naive UTC by read_csv."
+   }
+  ]
+ },
+ "3": {
+  "repo": "transport-data/tools",
+  "right": [
+   63876
+  ],
+  "rank": 1,
+  "right_file": true,
+  "outside": [],
+  "tool_calls": 17,
+  "answers": [
+   {
+    "gh": 63876,
+    "where": "project/transport_data/jrc/__init__.py: _fill_unit_measure",
+    "why": "On transport sheets `MODE` is a string column, so `df[\"MODE\"].unique()` returns a string ExtensionArray that has no `.item()` in pandas 3.0.0, and the call raises AttributeError."
+   }
+  ]
+ },
+ "11": {
+  "repo": "GAA-UAM/scikit-fda",
+  "right": [
+   42430
+  ],
+  "rank": 1,
+  "right_file": false,
+  "outside": [],
+  "tool_calls": 21,
+  "answers": [
+   {
+    "gh": 42430,
+    "where": "skfda/representation/grid.py: FDataGrid.__getitem__",
+    "why": "From my knowledge of pandas 1.3.0 internals (not run), row-slicing a Series or DataFrame that holds functional data (such as `s.get(slice(2))` in the inherited getitem tests) passes `(Ellipsis, slice)` here, which `_check_array_key` lets through, so `data_matrix` is sliced on its codomain axis while `sample_names` is sliced by sample, which raises `ValueError` for a partial slice (`FDataBasis.__getitem__` similarly slices the basis-coefficient axis)."
+   }
+  ]
+ },
+ "13": {
+  "repo": "Vamshi-Madineni/NVN-BigData2023",
+  "right": [
+   37280
+  ],
+  "rank": 1,
+  "right_file": true,
+  "outside": [],
+  "tool_calls": 26,
+  "answers": [
+   {
+    "gh": 37280,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/13/project/lib_materialize/datamart_materialize/stata.py: stata_to_csv",
+    "why": "It iterates `pandas.read_stata(source_filename, iterator=True)` without a `chunksize`, which on 1.1.3 raises `ValueError`, so converting a Stata file to CSV fails."
+   },
+   {
+    "gh": 31364,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/13/project/lib_augmentation/datamart_augmentation/augmentation.py: set_data_index (also join and _tree_nearest)",
+    "why": "`pd.to_numeric(..., downcast='float')` narrows join keys and coordinates to float32 without checking precision, so distinct float keys can collide and join wrongly, and spatial nearest matching works on rounded coordinates."
+   },
+   {
+    "gh": 17154,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/13/project/lib_augmentation/datamart_augmentation/augmentation.py: join",
+    "why": "The augmentation CSV is read with the default C float parser, which can be off in the last bit for high-precision values, and those values are then aggregated and written to the result CSV (a minor effect, so the least certain of the three)."
+   }
+  ]
+ },
+ "5": {
+  "repo": "jurgen-paul/vega-altair.",
+  "right": [
+   55332
+  ],
+  "rank": null,
+  "right_file": null,
+  "outside": [],
+  "tool_calls": 26,
+  "answers": [
+   {
+    "gh": 55069,
+    "where": "project/altair/utils/core.py: parse_shorthand (via infer_vegalite_type_for_dfi_column)",
+    "why": "A pandas DataFrame field with no explicit type is inspected through `__dataframe__`, and on 2.1.1 reading `column.dtype` for a nullable Int/UInt/Float column should raise AttributeError (no `byteorder`, recalled from pandas source and not run), which escapes the `except NotImplementedError` fallback and makes chart serialization fail."
+   }
+  ]
+ },
+ "2": {
+  "repo": "boschresearch/pylife",
+  "right": [
+   64825
+  ],
+  "rank": null,
+  "right_file": null,
+  "outside": [],
+  "tool_calls": 101,
+  "answers": [
+   {
+    "gh": 26893,
+    "where": "/tmp/claude-0/s/850417389043/scratchpad/find.NwUxFA/02/project/src/pylife/utils/histogram.py: _do_rebin_histogram",
+    "why": "Low confidence (narrow edge case, found by reading only): it picks source bins with hist.index.overlaps and divides by each bin's length, so an empty bin such as the (0, 0] mean classes from the R=-1 meanstress transform, lying strictly inside a target bin, is treated as overlapping and computes 0/0, which emits a RuntimeWarning and with nan_default=True gives 0.0 instead of NaN for a target bin that only such empty bins touch."
+   }
+  ]
+ }
+}

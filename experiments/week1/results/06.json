@@ -1,0 +1,6 @@
+{
+ "repo": "dials/dials",
+ "issue": 52451,
+ "date": "2023-04-06",
+ "not_attempted": "the bug only happens on Windows, and dials needs the cctbx C++ stack"
+}
