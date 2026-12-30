@@ -1,14 +1,70 @@
-pandas 3.0.1: 0 proven, 0 reproduced, 0 likely, 1 unknown
-Searched 872 release-note entries, up to pandas 3.1.0. Tokens used: 571,825.
-Stopped early: paused: your seven-day limit is 95% used; it resets 2026-12-30 04:00 UTC
+pandas 3.0.1: 1 proven, 0 reproduced, 0 likely, 0 unknown
+Searched 872 release-note entries, up to pandas 3.1.0. Tokens used: 1,703,927.
 
-Not confirmed (not warnings)
-- unknown: src/pylife/utils/histogram.py: rebin_histogram  (GH 64825, fixed in 3.1.0): not tested: the scan stopped
+PROVEN  src/pylife/utils/histogram.py: rebin_histogram  (GH 64825, fixed in 3.1.0)
+  Bug in concat raising `InvalidIndexError` when `keys` or the concatenated objects' index was an overlapping IntervalIndex (GH 64825)
+  fails here, passes on the fixed version
+
+import pandas as pd
+import pytest
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_2d_histogram_with_overlapping_bins():
+    index = pd.MultiIndex(
+        levels=[
+            pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0)]),
+            pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)]),  # overlapping
+        ],
+        codes=[[0, 0, 1, 1], [0, 1, 0, 1]],
+        names=["a", "b"],
+    )
+    histogram = pd.Series([2.0, 4.0, 6.0, 8.0], index=index)
+    binning = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0, 3.0])
+
+    # Rebinning level "a" groups by the overlapping level "b", and the
+    # rebinned groups are concatenated with the overlapping bins as keys.
+    result = rebin_histogram(histogram, binning)
+
+    assert list(result.index.names) == ["a", "b"]
+    assert result.tolist() == pytest.approx(
+        [1.0, 3.0, 2.0, 3.0, 7.0, 4.0, 0.0, 0.0, 0.0]
+    )
+
 
 Entries not named here are not cleared: BiteCheck can miss bugs.
 
-### src/pylife/utils/histogram.py :: rebin_histogram GH 64825: unknown, not tested: the scan stopped
-None
+### src/pylife/utils/histogram.py :: rebin_histogram GH 64825: proven, fails here, passes on the fixed version
+import pandas as pd
+import pytest
+
+from pylife.utils.histogram import rebin_histogram
+
+
+def test_rebin_2d_histogram_with_overlapping_bins():
+    index = pd.MultiIndex(
+        levels=[
+            pd.IntervalIndex.from_tuples([(0.0, 1.0), (1.0, 2.0)]),
+            pd.IntervalIndex.from_tuples([(0.0, 2.0), (1.0, 3.0)]),  # overlapping
+        ],
+        codes=[[0, 0, 1, 1], [0, 1, 0, 1]],
+        names=["a", "b"],
+    )
+    histogram = pd.Series([2.0, 4.0, 6.0, 8.0], index=index)
+    binning = pd.IntervalIndex.from_breaks([0.0, 1.0, 2.0, 3.0])
+
+    # Rebinning level "a" groups by the overlapping level "b", and the
+    # rebinned groups are concatenated with the overlapping bins as keys.
+    result = rebin_histogram(histogram, binning)
+
+    assert list(result.index.names) == ["a", "b"]
+    assert result.tolist() == pytest.approx(
+        [1.0, 3.0, 2.0, 3.0, 7.0, 4.0, 0.0, 0.0, 0.0]
+    )
+
 
 each pass named:
+['64825 src/pylife/utils/histogram.py:rebin_histogram']
+[]
 ['64825 src/pylife/utils/histogram.py:rebin_histogram']

@@ -85,7 +85,7 @@ for about 2.5 million. Three searches at high effort are below.
 The finder alone at high effort named case 11 in 4 of 4 searches and case 05 in 2 of 4. With this scan that
 makes 4 of 5 for case 11 and 3 of 5 for case 05, so one search can still miss a bug.
 
-## Three searches at high effort (stopped before case 02 finished)
+## Three searches at high effort
 
 | case | searches that named the bug | result | warnings | tokens |
 |---|---|---|---|---|
@@ -94,11 +94,11 @@ makes 4 of 5 for case 11 and 3 of 5 for case 05, so one search can still miss a 
 | 08 | 3 of 3 | found | 3 | 269,986 |
 | 11 | 3 of 3 | found | 2 | 498,235 |
 | 13 | 3 of 3 | found | 2 | 385,077 |
-| 02 | first search did | **not finished** | - | - |
-| **total** | 13 of 15 | **5 of the 5 finished** | 9 | 2,045,440 |
+| 02 | 2 of 3 | found | 1 | 1,703,927 |
+| **total** | 15 of 18 | **6 of 6** | 10 | 3,749,367 |
 
-This is not 6 of 6: case 02 stopped at the 95% weekly usage limit before any test was run. The three
-warnings in case 08 may be one defect; not checked.
+Case 02 ran two days after the others, on the same code, because its first try stopped at a usage limit.
+The three warnings in case 08 may be one defect; not checked. One run of six cases, none read by a person yet.
 
 ## Case 02
 

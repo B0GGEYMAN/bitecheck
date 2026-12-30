@@ -123,7 +123,7 @@ Set `"checked": true` in a case's file after reading it; other cases are skipped
 are held out: `--sealed` scores those instead. **The last two methods spend your plan limit.**
 
 Unofficial first results (cases not yet read by a person): BiteCheck found 5 of 6 with one search per scan at the current
-settings (one run) and all 5 finished cases with three (the sixth stopped at a usage limit), running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
+settings and 6 of 6 with three (one run each), running the projects' own tests found 2 of 6. They are easier than real use: see `experiments/scores.md`.
 
 ## Settings
 
